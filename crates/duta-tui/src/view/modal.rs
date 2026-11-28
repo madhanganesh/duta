@@ -28,6 +28,7 @@ pub fn render(state: &AppState, modal: &Modal, frame: &mut Frame, area: Rect) {
         Modal::RequestForm(f) => request_form(state, f, frame, area),
         Modal::ProjectForm(f) => project_form(state, f, frame, area),
         Modal::ConfirmQuit { names } => confirm_quit(names, frame, area),
+        Modal::ConfirmDelete { name, file } => confirm_delete(state, name, file, frame, area),
         Modal::Help { scroll } => help(*scroll, frame, area),
     }
 }
@@ -216,6 +217,46 @@ fn project_form(state: &AppState, f: &ProjectForm, frame: &mut Frame, area: Rect
     );
 }
 
+fn confirm_delete(
+    state: &AppState,
+    name: &str,
+    file: &std::path::Path,
+    frame: &mut Frame,
+    area: Rect,
+) {
+    let shown = state
+        .project
+        .as_ref()
+        .and_then(|p| file.strip_prefix(&p.dir).ok())
+        .unwrap_or(file);
+    let rect = centered(area, 56, 7);
+    let block = panel(true).title(" Delete request ".bold());
+    frame.render_widget(Clear, rect);
+    let choice = |key: &'static str, text: &'static str| {
+        Line::from(vec![
+            Span::raw(format!(" {key:<4}")).bold(),
+            Span::raw(text),
+        ])
+    };
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::from(vec![
+                Span::raw("Delete "),
+                Span::raw(name.to_owned()).bold(),
+                Span::raw("? This removes "),
+                Span::raw(shown.display().to_string()),
+                Span::raw("."),
+            ]),
+            Line::raw(""),
+            choice("y", "delete"),
+            choice("n", "keep it"),
+        ])
+        .block(block)
+        .wrap(Wrap { trim: false }),
+        rect,
+    );
+}
+
 fn confirm_quit(names: &[String], frame: &mut Frame, area: Rect) {
     let list = match names {
         [one] => format!("{one} has unsaved changes."),
@@ -246,11 +287,12 @@ fn confirm_quit(names: &[String], frame: &mut Frame, area: Rect) {
 }
 
 fn request_form(state: &AppState, f: &RequestForm, frame: &mut Frame, area: Rect) {
-    let title = match &f.original {
-        None => " New request ".to_string(),
-        Some(name) => format!(" Edit {name} "),
+    let title = match (&f.original, &f.copy_of) {
+        (None, Some(source)) => format!(" Duplicate {source} "),
+        (None, None) => " New request ".to_string(),
+        (Some(name), _) => format!(" Edit {name} "),
     };
-    let rect = centered(area, 72, 8);
+    let rect = centered(area, 72, if f.curl.is_some() { 10 } else { 9 });
     let block = panel(true).title(title.bold());
     frame.render_widget(Clear, rect);
     let label = |text: &'static str, field: FormField| {
@@ -298,6 +340,41 @@ fn request_form(state: &AppState, f: &RequestForm, frame: &mut Frame, area: Rect
         ),
         (None, _) => Line::styled("Tab / ↑↓ move between fields · Enter saves", dim().italic()),
     };
+    // What a pasted cURL brought in, and what it couldn't.
+    let curl_lines: Vec<Line> = match &f.curl {
+        None if f.copy_of.is_some() => vec![Line::styled(
+            "Headers, body and captures are copied too",
+            dim().italic(),
+        )],
+        None => vec![Line::styled(
+            "Tip: paste a curl command to fill this in",
+            dim().italic(),
+        )],
+        Some(c) => {
+            let mut parts = vec![match c.spec.headers.len() {
+                1 => "1 header".to_string(),
+                n => format!("{n} headers"),
+            }];
+            if let Some(body) = &c.spec.body {
+                parts.push(format!("{} body", body.kind()));
+            }
+            if let Some(ms) = c.spec.timeout_ms {
+                parts.push(format!("timeout {ms} ms"));
+            }
+            let mut lines = vec![Line::styled(
+                format!("From cURL: {}", parts.join(" · ")),
+                theme::ok(),
+            )];
+            lines.push(match c.notes.as_slice() {
+                [] => Line::raw(""),
+                [one] => Line::styled(one.clone(), theme::warn()),
+                [first, rest @ ..] => {
+                    Line::styled(format!("{first} (+{} more)", rest.len()), theme::warn())
+                }
+            });
+            lines
+        }
+    };
     let target = f.name.text.trim();
     let target = if target.is_empty() { "<name>" } else { target };
     let context = match &f.original {
@@ -313,9 +390,11 @@ fn request_form(state: &AppState, f: &RequestForm, frame: &mut Frame, area: Rect
         Line::from(method),
         Line::from(url),
         Line::raw(""),
-        note,
-        Line::styled(context, dim()),
     ];
+    let mut lines = lines;
+    lines.extend(curl_lines);
+    lines.push(note);
+    lines.push(Line::styled(context, dim()));
     frame.render_widget(Paragraph::new(lines).block(block), rect);
 }
 

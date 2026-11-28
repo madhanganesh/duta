@@ -191,7 +191,7 @@ fn hints_are_split_between_panes_and_the_status_bar() {
     // Each pane lists its own.
     assert_eq!(
         keys(pane_hints(&s, Pane::Requests)),
-        ["/", "a", "e", "i", "r", "^R"]
+        ["/", "a", "e", "c", "d", "i", "r", "^R"]
     );
     assert_eq!(
         keys(pane_hints(&s, Pane::Request)),
@@ -1958,7 +1958,9 @@ fn sending_while_editing_a_row_applies_it_first() {
 fn the_request_tab_needs_focus_for_its_keys() {
     let mut s = request_tab();
     s.focus = Focus::Sidebar;
-    update(&mut s, ch('d')); // nothing to delete from the request list
+    update(&mut s, ch('d')); // in the list, d deletes the *request* (asks first)
+    assert!(matches!(&s.modal, Some(Modal::ConfirmDelete { .. })));
+    update(&mut s, key(KeyCode::Esc));
     assert!(!s.is_modified("create_todo"));
     update(&mut s, ch('a')); // a adds a *request* from the list
     assert!(matches!(&s.modal, Some(Modal::RequestForm(_))));
@@ -2251,4 +2253,293 @@ fn import_errors_are_shown() {
     );
     assert_eq!(s.status.level, Level::Error);
     assert!(s.status.text.starts_with("Could not import"));
+}
+
+// ── Paste a cURL into the request form ───────────────────────────────────────
+
+const CURL: &str = "curl 'https://httpbin.org/anything/users?page=2' \\\n  -H 'accept: application/json' \\\n  -H 'authorization: Bearer abc' \\\n  -H 'content-type: application/json' \\\n  --data-raw '{\"name\":\"Ann\"}' \\\n  --compressed";
+
+fn paste(s: &mut AppState, text: &str) {
+    update(s, Event::Term(CtEvent::Paste(text.into())));
+}
+
+#[test]
+fn pasting_a_curl_fills_the_new_request_form() {
+    use duta_core::model::{Body, Method};
+    let mut s = todopad_state();
+    update(&mut s, ch('a'));
+    paste(&mut s, CURL);
+    let f = form(&s);
+    assert_eq!(f.method, Method::Post);
+    assert_eq!(f.url.text, "https://httpbin.org/anything/users?page=2");
+    assert_eq!(
+        f.name.text, "post_anything_users",
+        "suggested from method and path"
+    );
+    assert!(f.curl.is_some());
+
+    let effects = update(&mut s, key(KeyCode::Enter));
+    let [Effect::CreateRequest { name, spec, .. }] = effects.as_slice() else {
+        panic!("expected CreateRequest, got {effects:?}");
+    };
+    assert_eq!(name, "post_anything_users");
+    assert_eq!(spec.url, "https://httpbin.org/anything/users");
+    assert_eq!(spec.query["page"].as_str(), "2");
+    assert_eq!(spec.headers["authorization"].as_str(), "Bearer abc");
+    assert_eq!(
+        spec.body,
+        Some(Body::Json(serde_json::json!({"name": "Ann"})))
+    );
+}
+
+#[test]
+fn form_fields_edited_after_the_paste_win() {
+    use duta_core::model::Method;
+    let mut s = todopad_state();
+    update(&mut s, ch('a'));
+    paste(&mut s, CURL);
+    // Change the name and the method after pasting.
+    send(&mut s, [key(KeyCode::End), ctrl('u')]);
+    send(&mut s, typed("create_user"));
+    send(&mut s, [key(KeyCode::Tab), ch('p')]); // POST → PUT
+    let effects = update(&mut s, key(KeyCode::Enter));
+    let [Effect::CreateRequest { name, spec, .. }] = effects.as_slice() else {
+        panic!("expected CreateRequest, got {effects:?}");
+    };
+    assert_eq!(name, "create_user");
+    assert_eq!(spec.method, Method::Put);
+    assert!(
+        spec.headers.contains_key("authorization"),
+        "headers still come from the cURL"
+    );
+}
+
+#[test]
+fn a_suggested_name_avoids_existing_requests() {
+    let mut s = todopad_state();
+    update(&mut s, ch('a'));
+    paste(&mut s, "curl -X POST https://example.test/auth -d 'a=1'");
+    assert_eq!(form(&s).name.text, "post_auth");
+    let mut s = todopad_state();
+    s.project.as_mut().unwrap().requests[0] = duta_core::model::RequestSlot::Ok {
+        name: "post_auth".into(),
+        file: "requests/post_auth.yaml".into(),
+        spec: Box::new(s.spec_of("auth").unwrap().clone()),
+    };
+    update(&mut s, ch('a'));
+    paste(&mut s, "curl -X POST https://example.test/auth -d 'a=1'");
+    assert_eq!(form(&s).name.text, "post_auth_2");
+}
+
+#[test]
+fn pasting_a_curl_into_the_edit_form_replaces_headers_and_body() {
+    let mut s = todopad_state();
+    update(&mut s, ch('e')); // auth
+    paste(&mut s, CURL);
+    assert_eq!(
+        form(&s).name.text,
+        "auth",
+        "an existing request keeps its name"
+    );
+    assert!(update(&mut s, key(KeyCode::Enter)).is_empty());
+    let spec = s.spec_of("auth").unwrap();
+    assert_eq!(spec.url, "https://httpbin.org/anything/users");
+    assert_eq!(spec.headers["authorization"].as_str(), "Bearer abc");
+    assert!(
+        !spec.headers.contains_key("Content-Type"),
+        "replaced, not merged"
+    );
+    assert_eq!(
+        spec.capture["token"], "$.json.access_token",
+        "captures are kept"
+    );
+    assert!(s.is_modified("auth"));
+}
+
+#[test]
+fn a_broken_curl_shows_an_error() {
+    let mut s = todopad_state();
+    update(&mut s, ch('a'));
+    paste(&mut s, "curl -H 'x: y' 'https://unclosed");
+    assert_eq!(form(&s).error.as_deref(), Some("cURL: unclosed ' quote"));
+    assert!(form(&s).curl.is_none());
+}
+
+// ── Deleting a request (`d` in the list) ─────────────────────────────────────
+
+#[test]
+fn d_asks_before_deleting() {
+    let mut s = todopad_state();
+    s.selected = GET_TODOS;
+    update(&mut s, ch('d'));
+    assert!(matches!(&s.modal, Some(Modal::ConfirmDelete { name, .. }) if name == "get_todos"));
+    // n keeps it.
+    assert!(update(&mut s, ch('n')).is_empty());
+    assert!(s.modal.is_none());
+    // y deletes.
+    update(&mut s, ch('d'));
+    assert_eq!(
+        update(&mut s, ch('y')),
+        [Effect::DeleteRequest {
+            dir: todopad_dir(),
+            name: "get_todos".into(),
+            file: todopad_dir().join("requests/get_todos.yaml"),
+        }]
+    );
+    // The Delete key works too, and Enter confirms.
+    update(&mut s, key(KeyCode::Delete));
+    assert!(matches!(
+        update(&mut s, key(KeyCode::Enter)).as_slice(),
+        [Effect::DeleteRequest { .. }]
+    ));
+}
+
+#[test]
+fn after_deleting_the_next_request_is_selected_and_its_state_is_dropped() {
+    let mut s = answered("{}"); // auth has a response
+    modify(&mut s); // and unsaved changes
+    let effects = update(
+        &mut s,
+        Event::RequestDeleted {
+            name: "auth".into(),
+            result: Ok(()),
+        },
+    );
+    assert_eq!(effects, [Effect::LoadProject(todopad_dir())]);
+    assert_eq!(
+        s.pending.request.as_deref(),
+        Some("get_todos"),
+        "the next one"
+    );
+    assert_eq!(s.pending.status, Some((Level::Ok, "Deleted auth".into())));
+    assert!(!s.drafts.contains_key("auth"));
+    assert!(s.runs.latest("auth").is_none());
+}
+
+#[test]
+fn deleting_the_last_request_selects_the_previous_one() {
+    let mut s = todopad_state();
+    s.selected = 3; // delete_todo, the last
+    update(
+        &mut s,
+        Event::RequestDeleted {
+            name: "delete_todo".into(),
+            result: Ok(()),
+        },
+    );
+    assert_eq!(s.pending.request.as_deref(), Some("create_todo"));
+}
+
+#[test]
+fn deleting_a_running_request_cancels_it() {
+    let mut s = todopad_state();
+    let run = sent(&update(&mut s, ctrl('r'))).0;
+    let effects = update(
+        &mut s,
+        Event::RequestDeleted {
+            name: "auth".into(),
+            result: Ok(()),
+        },
+    );
+    assert_eq!(effects[0], Effect::Cancel(run));
+}
+
+#[test]
+fn broken_files_can_be_deleted_and_errors_are_shown() {
+    let mut s = todopad_state();
+    s.project.as_mut().unwrap().requests[0] = duta_core::model::RequestSlot::Invalid {
+        name: "auth".into(),
+        file: todopad_dir().join("requests/auth.yaml"),
+        error: "bad".into(),
+    };
+    update(&mut s, ch('d'));
+    assert!(
+        matches!(update(&mut s, ch('y')).as_slice(), [Effect::DeleteRequest { name, .. }] if name == "auth")
+    );
+
+    update(
+        &mut s,
+        Event::RequestDeleted {
+            name: "auth".into(),
+            result: Err(StoreError::Io {
+                path: "requests/auth.yaml".into(),
+                message: "permission denied".into(),
+            }),
+        },
+    );
+    assert_eq!(s.status.level, Level::Error);
+    assert!(s.status.text.starts_with("Could not delete auth"));
+}
+
+#[test]
+fn d_in_the_request_view_still_deletes_a_row_not_the_request() {
+    let mut s = request_tab(); // focus on the main pane
+    go(&mut s, 1);
+    update(&mut s, ch('d'));
+    assert!(s.modal.is_none());
+    assert_eq!(spec(&s).headers.len(), 1);
+}
+
+// ── Duplicating a request (`c` in the list) ──────────────────────────────────
+
+#[test]
+fn c_duplicates_the_request_with_everything_in_it() {
+    let mut s = todopad_state(); // auth: POST, a header, a JSON body, a capture
+    update(&mut s, ch('c'));
+    let f = form(&s);
+    assert_eq!(f.copy_of.as_deref(), Some("auth"));
+    assert_eq!(f.name.text, "auth_copy");
+    assert_eq!(f.url.text, "https://httpbin.org/anything/login");
+    let effects = update(&mut s, key(KeyCode::Enter));
+    let [Effect::CreateRequest { name, spec, .. }] = effects.as_slice() else {
+        panic!("expected CreateRequest, got {effects:?}");
+    };
+    assert_eq!(name, "auth_copy");
+    assert_eq!(spec.as_ref(), s.spec_of("auth").unwrap(), "an exact copy");
+}
+
+#[test]
+fn a_duplicate_takes_the_form_edits_and_unsaved_changes() {
+    use duta_core::model::Method;
+    let mut s = todopad_state();
+    modify(&mut s); // auth's URL now ends in "2", unsaved
+    update(&mut s, ch('c'));
+    send(&mut s, [key(KeyCode::End), ctrl('u')]);
+    send(&mut s, typed("login_v2"));
+    send(&mut s, [key(KeyCode::Tab), ch('g')]); // POST → GET
+    let effects = update(&mut s, key(KeyCode::Enter));
+    let [Effect::CreateRequest { name, spec, .. }] = effects.as_slice() else {
+        panic!("expected CreateRequest, got {effects:?}");
+    };
+    assert_eq!(name, "login_v2");
+    assert_eq!(spec.method, Method::Get);
+    assert!(spec.url.ends_with("login2"), "includes the unsaved change");
+    assert_eq!(spec.capture["token"], "$.json.access_token");
+}
+
+#[test]
+fn duplicate_names_count_up_and_broken_files_are_refused() {
+    let mut s = todopad_state();
+    let auth = s.spec_of("auth").unwrap().clone();
+    s.project
+        .as_mut()
+        .unwrap()
+        .requests
+        .push(duta_core::model::RequestSlot::Ok {
+            name: "auth_copy".into(),
+            file: "requests/auth_copy.yaml".into(),
+            spec: Box::new(auth),
+        });
+    update(&mut s, ch('c'));
+    assert_eq!(form(&s).name.text, "auth_copy_2");
+
+    let mut s = todopad_state();
+    s.project.as_mut().unwrap().requests[0] = duta_core::model::RequestSlot::Invalid {
+        name: "auth".into(),
+        file: "requests/auth.yaml".into(),
+        error: "bad".into(),
+    };
+    update(&mut s, ch('c'));
+    assert!(s.modal.is_none());
+    assert_eq!(s.status.level, Level::Warn);
 }

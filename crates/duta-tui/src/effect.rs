@@ -47,6 +47,11 @@ pub enum Effect {
         name: String,
         spec: Box<RequestSpec>,
     },
+    DeleteRequest {
+        dir: PathBuf,
+        name: String,
+        file: PathBuf,
+    },
     RenameRequest {
         dir: PathBuf,
         old: String,
@@ -150,6 +155,12 @@ impl EffectRunner {
             Effect::CreateRequest { dir, name, spec } => {
                 self.blocking(move || Event::RequestCreated {
                     result: store::create_request(&dir, &name, &spec),
+                    name,
+                })
+            }
+            Effect::DeleteRequest { dir, name, file } => {
+                self.blocking(move || Event::RequestDeleted {
+                    result: store::delete_request(&dir, &name, &file),
                     name,
                 })
             }

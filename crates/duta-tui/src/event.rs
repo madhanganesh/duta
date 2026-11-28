@@ -29,6 +29,11 @@ pub enum Event {
         dir: PathBuf,
         result: Result<Box<Project>, StoreError>,
     },
+    /// A request file was deleted.
+    RequestDeleted {
+        name: String,
+        result: Result<(), StoreError>,
+    },
     /// A request file was renamed.
     RequestRenamed {
         old: String,

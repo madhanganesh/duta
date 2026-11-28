@@ -66,8 +66,10 @@ the keys that work everywhere. `?` shows all of them.
 |---|---|
 | `j` `k` `g` `G` | Move |
 | `/` | Filter by name, method or URL (`Enter` keeps it, `Esc` clears it) |
-| `a` | Add a request: name, method (`←`/`→` or a letter) and URL |
+| `a` | Add a request: name, method (`←`/`→` or a letter) and URL, or **paste a `curl` command** to fill it all in |
 | `e` | Edit the request's name, method and URL (a new name renames the file) |
+| `c` | Duplicate the request (a form pre-filled with `<name>_copy`, method and URL; everything else is copied) |
+| `d` | Delete the request (asks first; removes its file and its `order:` entry) |
 | `E` | Open the request file in `$VISUAL` / `$EDITOR` |
 | `Enter` | Focus the main pane |
 
@@ -91,6 +93,19 @@ the keys that work everywhere. `?` shows all of them.
 | `z` | Full-screen body, so the terminal's mouse selection picks up only the body |
 | `H` | Show / hide the response headers |
 | `x` | Cancel a running request |
+
+### From a cURL command
+
+In the add form (`a`), paste a `curl …` command, for example from your browser's
+dev tools (**Copy as cURL**) or an API's docs. duta fills in:
+- the method and URL (the query goes into the Query section);
+- a suggested name;
+- the headers, the body (JSON, form or text), Basic auth (`-u`) and the timeout
+  (`--max-time`).
+
+Change anything before pressing `Enter`. Flags it can't represent (`-k`, file
+uploads, …) are listed in the form. Pasting into the edit form (`e`) replaces that
+request's headers and body.
 
 ## Projects on disk
 
@@ -166,7 +181,6 @@ project. Try it with the samples in `examples/postman/` and `examples/openapi/`.
   file by hand. Environment files keep their comments.
 - **External file changes need a restart:** there is no reload key yet. `E`
   reloads automatically.
-- **No delete or duplicate request yet:** delete the file and restart.
 - **Captured values are not kept between sessions:** run the login again, or set
   the value with `v`.
 - **No option to skip TLS certificate checks.** The operating system's trusted

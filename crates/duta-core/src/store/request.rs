@@ -143,3 +143,85 @@ fn rename_in_order(project_dir: &Path, old: &str, new: &str) -> Result<(), Store
     };
     write_atomic(&path, &updated)
 }
+
+/// Deletes a request's file (`file`, as loaded) and its entry in the manifest's
+/// `order:` list. Works for files with errors too.
+pub fn delete_request(project_dir: &Path, name: &str, file: &Path) -> Result<(), StoreError> {
+    match fs::remove_file(file) {
+        Ok(()) => {}
+        // Already gone (deleted outside duta): still tidy up the order list.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(StoreError::io(file, e)),
+    }
+    remove_from_order(project_dir, name)
+}
+
+/// Removes `name` from `duta.yaml`'s `order:` list, editing only that list so
+/// comments stay. Falls back to rewriting the manifest if needed.
+fn remove_from_order(project_dir: &Path, name: &str) -> Result<(), StoreError> {
+    use crate::model::ProjectManifest;
+    let path = project_dir.join(super::MANIFEST);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return Ok(());
+    };
+    let parse = |t: &str| serde_yaml::from_str::<ProjectManifest>(t).ok();
+    let Some(mut expected) = parse(&text) else {
+        return Ok(());
+    };
+    if !expected.order.iter().any(|n| n == name) {
+        return Ok(());
+    }
+    expected.order.retain(|n| n != name);
+
+    let item = |s: &str| s.trim().trim_matches(['"', '\'']).to_owned();
+    let mut in_order = false;
+    let mut edited = String::new();
+    for line in text.split_inclusive('\n') {
+        let top_level = !line.starts_with([' ', '\t', '-']) && !line.trim().is_empty();
+        if top_level {
+            in_order = line.starts_with("order:");
+        }
+        if !in_order {
+            edited.push_str(line);
+            continue;
+        }
+        let (content, comment) = match line.find(" #") {
+            Some(i) => (&line[..i], &line[i..]),
+            None => (line.trim_end_matches('\n'), ""),
+        };
+        let newline = if line.ends_with('\n') { "\n" } else { "" };
+        // Block list: drop the `- name` line.
+        if let Some(entry) = content.trim_start().strip_prefix('-')
+            && item(entry) == name
+        {
+            continue;
+        }
+        // Flow list on the `order:` line: rebuild the brackets without `name`.
+        if let (Some(open), Some(close)) = (content.find('['), content.rfind(']')) {
+            let kept: Vec<&str> = content[open + 1..close]
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && item(s) != name)
+                .collect();
+            edited.push_str(&format!(
+                "{}[{}]{}{}",
+                &content[..open],
+                kept.join(", "),
+                &content[close + 1..],
+                comment.trim_end_matches('\n')
+            ));
+            edited.push_str(newline);
+            continue;
+        }
+        edited.push_str(line);
+    }
+    let updated = if parse(&edited).as_ref() == Some(&expected) {
+        edited
+    } else {
+        serde_yaml::to_string(&expected).map_err(|e| StoreError::Parse {
+            path: path.clone(),
+            message: e.to_string(),
+        })?
+    };
+    write_atomic(&path, &updated)
+}

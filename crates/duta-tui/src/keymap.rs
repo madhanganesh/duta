@@ -44,6 +44,8 @@ pub enum Ctx {
     ConfirmQuit,
     /// The new-project form.
     ProjectForm,
+    /// The delete-request prompt.
+    ConfirmDelete,
     /// The Variables panel.
     Vars,
     /// Typing a variable's name or value.
@@ -71,6 +73,7 @@ impl Ctx {
             Ctx::Form => "Request form",
             Ctx::ConfirmQuit => "Quit with unsaved changes",
             Ctx::ProjectForm => "New project form",
+            Ctx::ConfirmDelete => "Delete a request",
             Ctx::Vars => "Variables panel",
             Ctx::VarEdit => "Editing a variable",
             Ctx::Help => "Help",
@@ -336,6 +339,20 @@ pub static BINDINGS: &[Binding] = &[
         A::EditRequest,
         "Edit name, method and URL",
         Some("edit"),
+    ),
+    bind(
+        Sidebar,
+        &[ch('c')],
+        A::DuplicateRequest,
+        "Duplicate the request",
+        None,
+    ),
+    bind(
+        Sidebar,
+        &[ch('d'), key(KeyCode::Delete)],
+        A::DeleteRequest,
+        "Delete the request (asks first)",
+        None,
     ),
     bind(
         Sidebar,
@@ -757,6 +774,20 @@ pub static BINDINGS: &[Binding] = &[
         Some("cancel"),
     ),
     bind(
+        ConfirmDelete,
+        &[ch('y'), key(KeyCode::Enter)],
+        A::Confirm,
+        "Delete",
+        Some("delete"),
+    ),
+    bind(
+        ConfirmDelete,
+        &[ch('n'), key(KeyCode::Esc)],
+        A::Cancel,
+        "Keep it",
+        Some("keep"),
+    ),
+    bind(
         ConfirmQuit,
         &[ch('s'), key(KeyCode::Enter)],
         A::Confirm,
@@ -914,6 +945,7 @@ pub fn active_contexts(state: &AppState) -> Vec<Ctx> {
         Some(Modal::RequestForm(_)) => vec![Form, Global],
         Some(Modal::ConfirmQuit { .. }) => vec![ConfirmQuit, Global],
         Some(Modal::ProjectForm(_)) => vec![ProjectForm, Global],
+        Some(Modal::ConfirmDelete { .. }) => vec![ConfirmDelete, Global],
         Some(Modal::Variables(v)) if v.edit.is_some() => vec![VarEdit, Global],
         Some(Modal::Variables(_)) => vec![Vars, Global],
         Some(Modal::Help { .. }) => vec![Help, Global],
@@ -1028,6 +1060,8 @@ pub fn pane_hints(state: &AppState, pane: Pane) -> Vec<(String, &'static str)> {
             out.push(item(Sidebar, A::AddRequest, "add"));
             if name.is_some() {
                 out.push(item(Sidebar, A::EditRequest, "edit"));
+                out.push(item(Sidebar, A::DuplicateRequest, "copy"));
+                out.push(item(Sidebar, A::DeleteRequest, "delete"));
             }
         }
         Pane::Request => {
@@ -1078,6 +1112,7 @@ pub fn help_columns() -> [Vec<HelpSection>; 2] {
             Zoom,
             Form,
             ProjectForm,
+            ConfirmDelete,
             ConfirmQuit,
             Picker,
             Input,

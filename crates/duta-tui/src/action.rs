@@ -38,6 +38,10 @@ pub enum Action {
     AddRequest,
     /// Edit the selected request's name, method and URL (the request form).
     EditRequest,
+    /// Delete the selected request (asks first).
+    DeleteRequest,
+    /// Duplicate the selected request (the request form, pre-filled).
+    DuplicateRequest,
     /// `i`: edit the URL in place, cursor at the end.
     EditUrl,
     /// Leave the URL field or the body editor (`Enter` / `Esc`).

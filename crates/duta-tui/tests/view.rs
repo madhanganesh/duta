@@ -387,3 +387,31 @@ fn new_project_form_with_import() {
     );
     insta::assert_snapshot!(render(&state, 100, 24));
 }
+
+#[test]
+fn request_form_from_curl() {
+    let mut state = todopad_state();
+    update(&mut state, ch('a'));
+    update(
+        &mut state,
+        duta_tui::event::Event::Term(ratatui::crossterm::event::Event::Paste(
+            "curl -k 'https://api.example.com/v1/users?page=2' -H 'Authorization: Bearer x' --json '{\"name\":\"Ann\"}'".into(),
+        )),
+    );
+    insta::assert_snapshot!(render(&state, 100, 24));
+}
+
+#[test]
+fn delete_prompt() {
+    let mut state = todopad_state();
+    update(&mut state, ch('j'));
+    update(&mut state, ch('d'));
+    insta::assert_snapshot!(render(&state, 100, 20));
+}
+
+#[test]
+fn duplicate_form() {
+    let mut state = todopad_state();
+    update(&mut state, ch('c'));
+    insta::assert_snapshot!(render(&state, 100, 24));
+}

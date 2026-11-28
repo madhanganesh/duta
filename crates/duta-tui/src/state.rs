@@ -120,8 +120,8 @@ pub enum FormField {
 }
 
 /// The form for a new request (`a`) or for an existing one's name, method and URL
-/// (`e`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// (`e`). Pasting a `curl …` command into it fills it in.
+#[derive(Debug, Clone, PartialEq)]
 pub struct RequestForm {
     /// The request being edited; `None` for a new one.
     pub original: Option<String>,
@@ -130,6 +130,12 @@ pub struct RequestForm {
     pub url: LineEdit,
     pub field: FormField,
     pub error: Option<String>,
+    /// A pasted cURL command: its headers, body and timeout go into the request;
+    /// method and URL are taken from the form fields, which it filled in.
+    pub curl: Option<Box<duta_core::import::curl::CurlRequest>>,
+    /// Duplicating: the request copied from. The new request starts as its spec
+    /// (unsaved changes included), with the form's name, method and URL.
+    pub copy_of: Option<String>,
 }
 
 /// A one-line text prompt.
@@ -173,13 +179,18 @@ impl VarsModal {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Modal {
     Picker(Picker),
     Input(Input),
     Variables(VarsModal),
     RequestForm(RequestForm),
     ProjectForm(ProjectForm),
+    /// Deleting a request: yes or no.
+    ConfirmDelete {
+        name: String,
+        file: PathBuf,
+    },
     /// Quitting with unsaved changes: save all, discard, or go back.
     ConfirmQuit {
         names: Vec<String>,

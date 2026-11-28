@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Duplicate a request** with `c` in the request list: the request form opens
+  with `<name>_copy` and the same method and URL; the copy gets the headers, body,
+  captures and settings too, including unsaved changes.
+- **Delete a request** with `d` in the request list (asks first). Its file and its
+  entry in `duta.yaml`'s `order:` list are removed, keeping the manifest's
+  comments.
+- **Paste a cURL command** into the add (`a`) or edit (`e`) form to fill in a
+  request: method, URL and query, headers, body, Basic auth and timeout. It
+  understands browsers' Copy as cURL output (line continuations, `$'…'` quoting).
+
 ## 0.1.0
 
 The first release: a keyboard-driven terminal API client.

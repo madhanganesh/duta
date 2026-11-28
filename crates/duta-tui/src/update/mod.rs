@@ -98,6 +98,10 @@ pub fn update(state: &mut AppState, event: Event) -> Vec<Effect> {
             state.dirty = true;
             edit::on_request_created(state, name, result)
         }
+        Event::RequestDeleted { name, result } => {
+            state.dirty = true;
+            form::on_deleted(state, name, result)
+        }
         Event::RequestRenamed { old, new, result } => {
             state.dirty = true;
             form::on_renamed(state, old, new, result)
@@ -273,6 +277,8 @@ pub fn apply(state: &mut AppState, action: Action) -> Vec<Effect> {
         Action::OpenVariables => vars::open(state),
         Action::AddRequest => form::open_new(state),
         Action::EditRequest => return form::open_edit(state),
+        Action::DeleteRequest => form::ask_delete(state),
+        Action::DuplicateRequest => form::open_duplicate(state),
         Action::EditUrl => edit::start_url_edit(state),
         Action::Revert => edit::revert(state),
         Action::OpenEditor => return edit::open_editor(state),

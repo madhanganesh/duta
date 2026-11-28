@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 use duta_core::StoreError;
+use duta_core::import::curl;
 use duta_core::model::{Method, RequestSlot};
 use duta_core::store::validate_name;
 use duta_core::vars::Template;
@@ -33,6 +34,52 @@ pub(super) fn open_new(state: &mut AppState) {
         url: LineEdit::new(&spec.url),
         field: FormField::Name,
         error: None,
+        curl: None,
+        copy_of: None,
+    }));
+}
+
+/// `c`: the form for a copy of the selected request, named `<name>_copy` (or
+/// `_copy_2`… if taken).
+pub(super) fn open_duplicate(state: &mut AppState) {
+    let name = match state.selected_slot() {
+        Some(RequestSlot::Ok { name, .. }) => name.clone(),
+        Some(RequestSlot::Invalid { name, .. }) => {
+            let msg = format!("{name} has errors; fix it first (E opens it in your editor)");
+            state.set_status(Level::Warn, msg);
+            return;
+        }
+        None => {
+            state.set_status(Level::Warn, "No request selected");
+            return;
+        }
+    };
+    let Some(spec) = state.spec_of(&name).cloned() else {
+        return;
+    };
+    let taken = |n: &str| {
+        state
+            .project
+            .as_ref()
+            .is_some_and(|p| p.request_index(n).is_some())
+    };
+    let base = format!("{name}_copy");
+    let mut copy = base.clone();
+    let mut n = 2;
+    while taken(&copy) {
+        copy = format!("{base}_{n}");
+        n += 1;
+    }
+    copy.truncate(64);
+    state.modal = Some(Modal::RequestForm(RequestForm {
+        original: None,
+        name: LineEdit::new(&copy),
+        method: spec.method,
+        url: LineEdit::new(&full_url(&spec)),
+        field: FormField::Name,
+        error: None,
+        curl: None,
+        copy_of: Some(name),
     }));
 }
 
@@ -52,6 +99,8 @@ pub(super) fn open_edit(state: &mut AppState) -> Vec<Effect> {
                 url: LineEdit::new(&full_url(spec)),
                 field: FormField::Method,
                 error: None,
+                curl: None,
+                copy_of: None,
             }));
             vec![]
         }
@@ -150,6 +199,9 @@ pub(super) fn key(state: &mut AppState, key: &KeyEvent) -> bool {
 }
 
 pub(super) fn paste(state: &mut AppState, text: &str) {
+    if curl::looks_like_curl(text) {
+        return paste_curl(state, text);
+    }
     if let Some(Modal::RequestForm(form)) = &mut state.modal {
         let clean: String = text.chars().filter(|c| !c.is_control()).collect();
         match form.field {
@@ -158,6 +210,40 @@ pub(super) fn paste(state: &mut AppState, text: &str) {
             FormField::Method => {}
         }
         form.error = None;
+    }
+}
+
+/// A pasted `curl …` command fills in the form: method, URL (with query) and,
+/// for a new request without a name yet, a suggested name. Its headers, body
+/// and timeout are kept for when the form is saved.
+fn paste_curl(state: &mut AppState, text: &str) {
+    let taken: Vec<String> = state
+        .project
+        .iter()
+        .flat_map(|p| &p.requests)
+        .map(|r| r.name().to_owned())
+        .collect();
+    let Some(Modal::RequestForm(form)) = &mut state.modal else {
+        return;
+    };
+    match curl::parse(text) {
+        Ok(parsed) => {
+            form.method = parsed.spec.method;
+            form.url = LineEdit::new(&full_url(&parsed.spec));
+            if form.original.is_none() && form.name.text.trim().is_empty() {
+                let mut name = parsed.name.clone();
+                let mut n = 2;
+                while taken.contains(&name) {
+                    name = format!("{}_{n}", parsed.name);
+                    n += 1;
+                }
+                form.name = LineEdit::new(&name);
+            }
+            form.field = FormField::Name;
+            form.error = None;
+            form.curl = Some(Box::new(parsed));
+        }
+        Err(e) => form.error = Some(format!("cURL: {e}")),
     }
 }
 
@@ -183,7 +269,14 @@ fn submit(state: &mut AppState, form: &RequestForm) -> Result<Vec<Effect>, Strin
 
     let (base, query) = split_url(&url);
     let Some(original) = form.original.clone() else {
-        let mut spec = new_spec(state);
+        let mut spec = match (&form.curl, &form.copy_of) {
+            (Some(c), _) => c.spec.clone(),
+            (None, Some(source)) => state
+                .spec_of(source)
+                .cloned()
+                .ok_or_else(|| format!("{source} no longer exists"))?,
+            (None, None) => new_spec(state),
+        };
         spec.method = form.method;
         spec.url = base;
         spec.query = query;
@@ -195,14 +288,21 @@ fn submit(state: &mut AppState, form: &RequestForm) -> Result<Vec<Effect>, Strin
         }]);
     };
 
-    // Method and URL go into the draft, like any other edit.
-    let changed = state
-        .spec_of(&original)
-        .is_some_and(|s| s.method != form.method || full_url(s) != url);
+    // Method and URL (and a pasted cURL's headers, body and timeout) go into the
+    // draft, like any other edit.
+    let changed = form.curl.is_some()
+        || state
+            .spec_of(&original)
+            .is_some_and(|s| s.method != form.method || full_url(s) != url);
     if changed && let Some(draft) = draft_mut(state) {
         draft.method = form.method;
         draft.url = base;
         draft.query = query;
+        if let Some(c) = &form.curl {
+            draft.headers = c.spec.headers.clone();
+            draft.body = c.spec.body.clone();
+            draft.timeout_ms = c.spec.timeout_ms;
+        }
     }
     if name != original {
         state.set_status(Level::Info, format!("Renaming {original} to {name}…"));
@@ -219,6 +319,67 @@ fn submit(state: &mut AppState, form: &RequestForm) -> Result<Vec<Effect>, Strin
         );
     }
     Ok(vec![])
+}
+
+/// `d` in the request list: asks before deleting.
+pub(super) fn ask_delete(state: &mut AppState) {
+    match state.selected_slot() {
+        Some(slot) => {
+            let (name, file) = (slot.name().to_owned(), slot.file().to_path_buf());
+            state.modal = Some(Modal::ConfirmDelete { name, file });
+        }
+        None => state.set_status(Level::Warn, "No request selected"),
+    }
+}
+
+pub(super) fn delete(state: &mut AppState, name: String, file: PathBuf) -> Vec<Effect> {
+    let Some(project) = &state.project else {
+        return vec![];
+    };
+    let dir = project.dir.clone();
+    state.set_status(Level::Info, format!("Deleting {name}…"));
+    vec![Effect::DeleteRequest { dir, name, file }]
+}
+
+pub(super) fn on_deleted(
+    state: &mut AppState,
+    name: String,
+    result: Result<(), StoreError>,
+) -> Vec<Effect> {
+    if let Err(e) = result {
+        state.set_status(Level::Error, format!("Could not delete {name}: {e}"));
+        return vec![];
+    }
+    let mut effects = Vec::new();
+    // Everything kept for it goes too; a run in flight is cancelled.
+    state.drafts.remove(&name);
+    state.runs.history.remove(&name);
+    if let Some(active) = state.runs.active.remove(&name) {
+        effects.push(Effect::Cancel(active.run));
+    }
+    let Some(project) = &state.project else {
+        return effects;
+    };
+    // Select the next request in the list (or the previous one, if it was last).
+    let visible = state.visible_requests();
+    let pos = visible
+        .iter()
+        .position(|&i| project.requests[i].name() == name);
+    let neighbour = pos.and_then(|p| {
+        visible
+            .get(p + 1)
+            .or_else(|| p.checked_sub(1).and_then(|q| visible.get(q)))
+            .map(|&i| project.requests[i].name().to_owned())
+    });
+    let dir = project.dir.clone();
+    let pending = Pending {
+        env: state.env.clone(),
+        request: neighbour,
+        status: Some((Level::Ok, format!("Deleted {name}"))),
+    };
+    state.main_tab = crate::state::MainTab::Request;
+    effects.extend(load_project(state, dir, pending));
+    effects
 }
 
 pub(super) fn on_renamed(

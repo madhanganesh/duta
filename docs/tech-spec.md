@@ -1102,7 +1102,7 @@ go to the field and only the global and `Esc` keys are intercepted.
 | `y` / `z` | navigation | Copy the response body (TSV in table view) / response full-screen |
 | `h` | navigation | Headers / Query modal |
 | `v` | navigation | Variables modal |
-| `a` / `R` / `D` | Sidebar | Add / rename / delete (with Confirm) a request (rename and delete not built yet) |
+| `a` / `e` / `d` | Sidebar | Add / edit (and rename) / delete (asks first) a request |
 | `e` / `E` | Sidebar | Edit name, method and URL in a form / open the request YAML in `$EDITOR` |
 | `x` | navigation | Cancel the in-flight run |
 | `n` / `Ctrl+N` | empty workspace | New project |
@@ -1523,7 +1523,50 @@ spec. Both converters produce `import::Converted`, so the writer is shared.
   with `baseUrl`; server variables use their defaults, and relative URLs get
   `http://localhost`. Swagger 2 uses `schemes`, `host` and `basePath`.
 
-Still to do: delete requests, and saving that keeps comments.
+**Paste a cURL command.** `import::curl::parse`:
+- **Splitting.** It splits the command like a shell would: single, double and
+  `$'…'` quotes, `\` escapes and line continuations.
+- **Options it reads:**
+  - `-X`, `-H`, `-d` / `--data*` / `--data-urlencode`, `--json`, `-F`, `-u`;
+  - `-A`, `-e`, `-b`, `-G`, `-I`, `-m`, `--url`;
+  - `--flag=value` and attached short values (`-XPOST`).
+  Harmless flags are ignored (`-sSL`, `--compressed`, `-o …`). Others (`-k`,
+  `@file`, proxies) are noted.
+- **Bodies.** JSON data becomes `json`. `k=v&…` data becomes `form` (curl's
+  default content type). Anything else becomes `text`. `-G` moves the data into
+  the query.
+- **Headers.** The client's own transport headers are dropped (`Content-Length`,
+  `Host`, `Accept-Encoding`, `Connection`), and so is a JSON / form
+  `Content-Type`, which duta sets itself.
+- **URL.** Query values are percent-decoded, so they aren't encoded twice.
+- **In the form.** In the request form, a paste starting with `curl ` is parsed:
+  - it fills in the method, the URL with its query, and (for a new request) a
+    unique suggested name;
+  - it keeps the headers, body and timeout in `RequestForm::curl` for saving;
+  - in the edit form, they replace the draft's, and captures and the description
+    are kept;
+  - the form shows a summary and the notes.
+
+**Delete a request.** `d` / `Del` in the request list opens
+`Modal::ConfirmDelete` (`y`/`Enter` deletes, `n`/`Esc` keeps).
+`store::delete_request` removes the file, which may be an invalid one, and is fine
+if it's already gone. It also drops the name from `order:`, editing the `- name`
+line or the `[a, b]` flow list in place, with a rewrite as the fallback. Afterwards:
+- the request's draft and history are dropped;
+- a run in flight is cancelled;
+- the next visible request (or the previous one) is selected.
+
+**Duplicate a request.** `c` in the request list opens the request form with
+`copy_of` set:
+- the name is `<name>_copy`, or `_copy_2`… if taken;
+- the method and URL are filled in;
+- on `Enter`, the new request starts from the source's effective spec (its draft,
+  if it has unsaved changes), with the form's name, method and URL.
+
+Files with errors are refused (use `E`). The copy is not added to `order:`, so it
+lists after the ordered requests.
+
+Still to do: saving request files without losing comments, and a reload key.
 
 1. `Draft`: TextAreas for URL and body, method picker, body kind cycling, `●`
    modified marker.

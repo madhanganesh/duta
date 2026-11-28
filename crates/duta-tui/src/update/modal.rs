@@ -69,6 +69,14 @@ pub(super) fn apply(state: &mut AppState, action: Action) -> Vec<Effect> {
         Some(Modal::Input(input)) => input_action(state, input, action),
         Some(Modal::RequestForm(form)) => super::form::apply(state, form, action),
         Some(Modal::ProjectForm(form)) => super::project_form::apply(state, form, action),
+        Some(Modal::ConfirmDelete { name, file }) => match action {
+            Action::Confirm => super::form::delete(state, name, file),
+            Action::Cancel => vec![],
+            _ => {
+                state.modal = Some(Modal::ConfirmDelete { name, file });
+                vec![]
+            }
+        },
         Some(Modal::ConfirmQuit { names }) => match action {
             Action::Confirm => super::save_all_and_quit(state, names),
             Action::DiscardAndQuit => vec![Effect::Quit],

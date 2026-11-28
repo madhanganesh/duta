@@ -1,6 +1,7 @@
 //! Importing projects from other tools: Postman collections (with their
 //! environment exports) and OpenAPI 3 / Swagger 2 specs, as JSON or YAML.
 
+pub mod curl;
 pub mod openapi;
 pub mod postman;
 

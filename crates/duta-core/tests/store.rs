@@ -407,3 +407,31 @@ fn rename_request_moves_the_file_and_updates_order() {
         Err(StoreError::AlreadyExists(_))
     ));
 }
+
+#[test]
+fn delete_request_removes_the_file_and_the_order_entry() {
+    let (_tmp, dir) = temp_todopad();
+    let manifest = dir.join("duta.yaml");
+    let before = fs::read_to_string(&manifest).unwrap();
+
+    store::delete_request(&dir, "get_todos", &dir.join("requests/get_todos.yaml")).unwrap();
+    assert!(!dir.join("requests/get_todos.yaml").exists());
+    // Only the order list changed; comments are kept.
+    assert_eq!(
+        fs::read_to_string(&manifest).unwrap(),
+        before.replace("get_todos, ", "")
+    );
+    let p = load_project(&dir).unwrap();
+    let names: Vec<_> = p.requests.iter().map(|r| r.name()).collect();
+    assert_eq!(names, ["auth", "create_todo", "delete_todo"]);
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+
+    // Block-style lists, and a file that is already gone.
+    fs::write(&manifest, "order:\n  - auth # first\n  - create_todo\n").unwrap();
+    store::delete_request(&dir, "create_todo", &dir.join("requests/create_todo.yaml")).unwrap();
+    store::delete_request(&dir, "create_todo", &dir.join("requests/create_todo.yaml")).unwrap();
+    assert_eq!(
+        fs::read_to_string(&manifest).unwrap(),
+        "order:\n  - auth # first\n"
+    );
+}
