@@ -1,0 +1,4 @@
+variables:
+  server: api.todopad.example
+  username: admin
+secrets: [password]

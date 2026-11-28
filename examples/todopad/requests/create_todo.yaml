@@ -1,0 +1,13 @@
+description: Create a todo item
+method: POST
+url: https://{{server}}/todos
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  json:
+    title: Buy milk
+    completed: false
+    userId: 1
+capture:
+  todo_id: $.id

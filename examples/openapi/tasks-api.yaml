@@ -1,0 +1,98 @@
+# A small sample OpenAPI 3 spec for trying duta's import:
+#   Ctrl+P, Ctrl+N, Tab, then examples/openapi/tasks-api.yaml
+openapi: 3.0.3
+info:
+  title: Tasks API
+  version: 1.0.0
+  description: A made-up task tracker.
+servers:
+  - url: https://jsonplaceholder.typicode.com
+    description: Development
+  - url: https://{region}.tasks.example/v1
+    description: Production
+    variables:
+      region:
+        default: eu
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+paths:
+  /todos:
+    get:
+      operationId: listTasks
+      summary: List tasks
+      parameters:
+        - name: _limit
+          in: query
+          required: true
+          schema: { type: integer, example: 5 }
+        - name: completed
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The tasks.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Task" }
+    post:
+      operationId: createTask
+      summary: Create a task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewTask" }
+      responses:
+        "201": { description: Created. }
+  /todos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, example: 1 }
+    get:
+      operationId: getTask
+      summary: Get one task
+      responses:
+        "200": { description: The task. }
+    delete:
+      summary: Delete a task
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200": { description: Deleted. }
+  /health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200": { description: OK. }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    NewTask:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, example: Buy milk }
+        completed: { type: boolean, default: false }
+        due: { type: string, format: date }
+        tags:
+          type: array
+          items: { type: string }
+    Task:
+      allOf:
+        - $ref: "#/components/schemas/NewTask"
+        - type: object
+          properties:
+            id: { type: integer, readOnly: true }

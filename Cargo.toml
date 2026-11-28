@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/duta-core", "crates/duta-tui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/madhanganesh/duta"
+
+[workspace.dependencies]
+duta-core          = { path = "crates/duta-core", version = "0.1.0" }
+tokio              = { version = "1.54", default-features = false }
+reqwest            = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset", "system-proxy", "json", "form", "gzip", "brotli", "deflate"] }
+serde              = { version = "1", features = ["derive"] }
+serde_json         = { version = "1", features = ["preserve_order"] }
+serde_yaml         = "0.9"
+serde_json_path    = "0.7"
+thiserror          = "2"
+anyhow             = "1"
+indexmap           = { version = "2", features = ["serde"] }
+bytes              = "1"
+uuid               = { version = "1", features = ["v4"] }
+jiff               = "0.2"
+dirs               = "7"
+ratatui            = "0.30"
+crossterm          = { version = "0.29", features = ["event-stream"] }
+ratatui-textarea   = "0.9"
+futures            = "0.3"
+clap               = { version = "4", features = ["derive"] }
+tracing            = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender   = "0.2"
+# dev-only
+wiremock           = "0.6"
+insta              = "1"
+tempfile           = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

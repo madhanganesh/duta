@@ -1,0 +1,14 @@
+---
+source: crates/duta-tui/tests/view.rs
+expression: "render(&state, 50, 10)"
+---
+"  Terminal too small (50×10). duta needs at least "
+"                      60×15.                      "
+"                                                  "
+"                                                  "
+"                                                  "
+"                                                  "
+"                                                  "
+"                                                  "
+"                                                  "
+"                                                  "

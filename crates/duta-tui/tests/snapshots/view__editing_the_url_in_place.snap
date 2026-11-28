@@ -1,0 +1,20 @@
+---
+source: crates/duta-tui/tests/view.rs
+expression: "render(&state, 100, 16)"
+---
+"┌ duta ────────────────────────────────────────────────────────────────────────────────────────────┐"
+"│ project: todopad ▾   env: dev ▾                                                                  │"
+"└──────────────────────────────────────────────────────────────────────────────────────────────────┘"
+"┏ APIs ━━━━━━━━━━━━━━━━━━━━┓┏ editing URL · Enter done · Ctrl+R run ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓"
+"┃ POST   auth              ┃┃ GET  https://{{server}}/todos?_limit=5                               ┃"
+"┃ GET    get_todos         ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛"
+"┃ POST   create_todo       ┃┌ Request ─────────────────────────────────────────────────────────────┐"
+"┃ DELETE delete_todo       ┃│ Query                                                                │"
+"┃                          ┃│   _limit = 5                                                         │"
+"┃                          ┃│   + add query parameter                                              │"
+"┃                          ┃│                                                                      │"
+"┃                          ┃│ Headers                                                              │"
+"┃                          ┃│   Authorization: Bearer {{token}}                                    │"
+"┃                          ┃│   + add header                                                       │"
+"┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛└──────────────────────────────────────────────────────────────────────┘"
+" duta v0.1.0 · workspace: workspace                 Enter done  ^R run  ^S save  ^P project  ^E env "

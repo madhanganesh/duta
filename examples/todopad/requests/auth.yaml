@@ -1,0 +1,11 @@
+description: Log in and capture a bearer token (httpbin echoes the body back)
+method: POST
+url: https://httpbin.org/anything/login
+headers:
+  Content-Type: application/json
+body:
+  json:
+    username: "{{username}}"
+    access_token: "demo-{{$uuid}}"
+capture:
+  token: $.json.access_token

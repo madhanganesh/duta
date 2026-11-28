@@ -1,0 +1,9 @@
+description: List todos
+method: GET
+url: https://{{server}}/todos
+query:
+  _limit: 5
+headers:
+  Authorization: Bearer {{token}}
+capture:
+  todo_id: $[0].id

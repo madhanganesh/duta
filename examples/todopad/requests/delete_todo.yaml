@@ -1,0 +1,5 @@
+description: Delete the todo with id {{todo_id}}
+method: DELETE
+url: https://{{server}}/todos/{{todo_id}}
+headers:
+  Authorization: Bearer {{token}}

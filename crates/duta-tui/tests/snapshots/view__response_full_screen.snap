@@ -1,0 +1,20 @@
+---
+source: crates/duta-tui/tests/view.rs
+expression: "render(&state, 80, 16)"
+---
+"{                                                                               "
+"  "json": {                                                                     "
+"    "access_token": "demo-42"                                                   "
+"  },                                                                            "
+"  "method": "POST"                                                              "
+"}                                                                               "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+"                                                                                "
+" Select with the mouse · y   y copy  / search  t table  z back  ^R run  ^S save "

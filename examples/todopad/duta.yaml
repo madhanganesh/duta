@@ -1,0 +1,8 @@
+# duta sample project: a todo API.
+# dev uses the public jsonplaceholder.typicode.com service; auth uses httpbin.org
+# to fake a login so that the captured token can be chained into later requests.
+name: todopad
+default_env: dev
+variables:
+  todo_id: 1
+order: [auth, get_todos, create_todo, delete_todo]
