@@ -9,6 +9,8 @@ the terminal, in the spirit of Postman.
   a table, and chain values from one response into the next request.
 - Import an existing Postman collection or an OpenAPI / Swagger spec in one step.
 
+![duta showing a JSON response from jsonplaceholder](docs/images/response.png)
+
 > **Status: v0.1.** Usable day to day. Tested on macOS; Linux and Windows should
 > work but are not yet tested. See [Known gaps](#known-gaps) and the roadmap in
 > [`docs/tech-spec.md`](docs/tech-spec.md).
