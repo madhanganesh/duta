@@ -200,28 +200,28 @@ pub static BINDINGS: &[Binding] = &[
         // Ctrl+Enter is only distinguishable where the kitty protocol is supported.
         &[ctrl('r'), ctrl_key(KeyCode::Enter)],
         A::Send,
-        "Run the request and show the response",
-        Some("run"),
+        "Run, also while typing in a field (where f types an f)",
+        None,
     ),
     bind(
         Global,
         &[ctrl('s')],
         A::Save,
-        "Save the selected request",
+        "Save, also inside text fields (where s types an s)",
         Some("save"),
     ),
     bind(
         Global,
         &[ctrl('p')],
         A::OpenPicker(PickerKind::Project),
-        "Switch or create a project",
+        "Projects, also inside text fields and popups",
         Some("project"),
     ),
     bind(
         Global,
         &[ctrl('e')],
         A::OpenPicker(PickerKind::Env),
-        "Switch or create an environment",
+        "Environments, also inside text fields and popups",
         Some("env"),
     ),
     bind(
@@ -240,10 +240,38 @@ pub static BINDINGS: &[Binding] = &[
     ),
     bind(
         Nav,
+        &[ch('s')],
+        A::Save,
+        "Save the selected request",
+        Some("save"),
+    ),
+    bind(
+        Nav,
+        &[ch('p')],
+        A::OpenPicker(PickerKind::Project),
+        "Switch or create a project",
+        Some("project"),
+    ),
+    bind(
+        Nav,
+        &[ch('n')],
+        A::OpenPicker(PickerKind::Env),
+        "Switch or create an environment (n is next match while searching)",
+        Some("env"),
+    ),
+    bind(
+        Nav,
+        &[ch('f')],
+        A::Send,
+        "Fetch: run the request and show the response",
+        Some("fetch"),
+    ),
+    bind(
+        Nav,
         &[ch('r')],
         A::ToggleView,
         "Switch between the request and the response",
-        Some("response"),
+        Some("req/res"),
     ),
     bind(
         Nav,
@@ -432,7 +460,13 @@ pub static BINDINGS: &[Binding] = &[
         "Search the response",
         Some("search"),
     ),
-    bind(Main, &[ch('n')], A::SearchNext, "Next match", None),
+    bind(
+        Main,
+        &[ch('n')],
+        A::SearchNext,
+        "Next match (without a search: environments)",
+        None,
+    ),
     bind(Main, &[ch('N')], A::SearchPrev, "Previous match", None),
     bind(
         Main,
@@ -555,6 +589,7 @@ pub static BINDINGS: &[Binding] = &[
         None,
     ),
     bind(Zoom, &[ch('y')], A::Copy, "Copy the body", Some("copy")),
+    bind(Zoom, &[ch('f')], A::Send, "Fetch again", Some("fetch")),
     bind(Zoom, &[ch('/')], A::StartSearch, "Search", Some("search")),
     bind(Zoom, &[ch('n')], A::SearchNext, "Next match", None),
     bind(Zoom, &[ch('N')], A::SearchPrev, "Previous match", None),
@@ -1000,9 +1035,9 @@ pub fn hints(state: &AppState) -> Vec<(String, &'static str)> {
         }
         out.extend(item(Nav, A::FocusNext, "focus"));
         out.extend(item(Nav, A::OpenVariables, "vars"));
-        out.extend(item(Global, A::Save, "save"));
-        out.extend(item(Global, A::OpenPicker(PickerKind::Project), "project"));
-        out.extend(item(Global, A::OpenPicker(PickerKind::Env), "env"));
+        out.extend(item(Nav, A::Save, "save"));
+        out.extend(item(Nav, A::OpenPicker(PickerKind::Project), "project"));
+        out.extend(item(Nav, A::OpenPicker(PickerKind::Env), "env"));
         out.extend(item(Nav, A::Help, "help"));
         out.extend(item(Nav, A::Quit, "quit"));
         return out;
@@ -1046,17 +1081,14 @@ pub fn pane_hints(state: &AppState, pane: Pane) -> Vec<(String, &'static str)> {
     let name = state.selected_name();
     let running = name.is_some_and(|n| state.runs.active.contains_key(n));
     let modified = name.is_some_and(|n| state.is_modified(n));
-    let other_view = match state.main_tab {
-        MainTab::Request => "response",
-        MainTab::Response => "request",
-    };
+    let has_response = name.is_some_and(|n| state.runs.latest(n).is_some());
     let mut out: Vec<Option<(String, &'static str)>> = Vec::new();
+    // Fetch first: it's the most used key.
+    if name.is_some() {
+        out.push(item(Nav, A::Send, "fetch"));
+    }
     match pane {
         Pane::Requests => {
-            out.push(item(Sidebar, A::StartFilter, "search"));
-            if state.list_filter.is_some() {
-                out.push(item(Sidebar, A::Back, "clear"));
-            }
             out.push(item(Sidebar, A::AddRequest, "add"));
             if name.is_some() {
                 out.push(item(Sidebar, A::EditRequest, "edit"));
@@ -1070,30 +1102,39 @@ pub fn pane_hints(state: &AppState, pane: Pane) -> Vec<(String, &'static str)> {
             out.push(item(RequestTab, A::Remove, "delete"));
             out.push(item(RequestTab, A::CycleBodyKind, "body type"));
         }
-        Pane::Response => {
-            let has_response = name.is_some_and(|n| state.runs.latest(n).is_some());
-            if has_response {
-                out.push(item(Main, A::StartSearch, "search"));
-                if state.search.is_some() {
-                    out.push(item(Main, A::SearchNext, "next"));
-                }
-                out.push(item(Main, A::ToggleTable, "table"));
-                out.push(item(Nav, A::Copy, "copy"));
-                out.push(item(Nav, A::ToggleZoom, "zoom"));
-                out.push(item(Nav, A::ToggleHeaders, "headers"));
-            }
+        Pane::Response if has_response => {
+            out.push(item(Main, A::ToggleTable, "table"));
+            out.push(item(Nav, A::Copy, "copy"));
+            out.push(item(Nav, A::ToggleZoom, "zoom"));
+            out.push(item(Nav, A::ToggleHeaders, "headers"));
         }
+        Pane::Response => {}
     }
     if name.is_some() {
         out.push(item(Nav, A::EditUrl, "url"));
-        out.push(item(Nav, A::ToggleView, other_view));
-        out.push(item(Global, A::Send, "run"));
+        out.push(item(Nav, A::ToggleView, "req/res"));
     }
     if running {
         out.push(item(Nav, A::CancelRun, "cancel"));
     }
     if modified {
         out.push(item(Nav, A::Revert, "revert"));
+    }
+    // Search last.
+    match pane {
+        Pane::Requests => {
+            out.push(item(Sidebar, A::StartFilter, "search"));
+            if state.list_filter.is_some() {
+                out.push(item(Sidebar, A::Back, "clear"));
+            }
+        }
+        Pane::Response if has_response => {
+            out.push(item(Main, A::StartSearch, "search"));
+            if state.search.is_some() {
+                out.push(item(Main, A::SearchNext, "next"));
+            }
+        }
+        _ => {}
     }
     out.into_iter().flatten().collect()
 }

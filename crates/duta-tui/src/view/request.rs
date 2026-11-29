@@ -20,7 +20,7 @@ pub fn render_bar(state: &AppState, frame: &mut Frame, area: Rect) {
     if editing {
         block = block.title(" editing URL · Enter done · Ctrl+R run ".bold());
     } else if state.selected_name().is_some_and(|n| state.is_modified(n)) {
-        block = block.title(Line::styled(" ● unsaved · Ctrl+S save ", theme::warn()));
+        block = block.title(Line::styled(" ● unsaved · s save ", theme::warn()));
     }
     let inner = block.inner(area);
     frame.render_widget(block, area);

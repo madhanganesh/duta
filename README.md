@@ -31,12 +31,13 @@ Or build without installing: `cargo build --release`, then run
 duta --dir examples        # the sample "todopad" project
 ```
 
-1. `auth` is selected. Press `Ctrl+R` to run it. It logs in to a public echo
+1. `auth` is selected. Press `f` to run (fetch) it. It logs in to a public echo
    service and captures a `token`.
-2. Press `j` to select `get_todos`, and `Ctrl+R` again: it sends the captured token
+2. Press `j` to select `get_todos`, and `f` again: it sends the captured token
    and shows the JSON response.
 3. Press `/` to search the response, `t` for a table view, `y` to copy it.
-4. Press `i` to edit the URL (`_limit=5` → `2`), then `Ctrl+R` to run it again.
+4. Press `i` to edit the URL (`_limit=5` → `2`), then `Ctrl+R` to run it straight
+   from the field (or `Enter`, then `f`).
 
 Without `--dir`, duta uses `./.duta` if it exists, otherwise `~/.config/duta`.
 `--project <name>` and `--env <name>` open a project and environment directly.
@@ -50,9 +51,10 @@ the keys that work everywhere. `?` shows all of them.
 
 | Key | Action |
 |---|---|
-| `Ctrl+R` | Run the selected request and show its response (also while typing in a field) |
-| `Ctrl+S` | Save the selected request (unsaved changes are marked `●`) |
-| `Ctrl+P` / `Ctrl+E` | Switch or create a project / an environment (type to filter, `Ctrl+N` to create) |
+| `f` | Run (fetch) the selected request and show its response |
+| `Ctrl+R` `Ctrl+S` `Ctrl+P` `Ctrl+E` | Fetch, save, projects, environments, also while typing in a field (where the letters type themselves) |
+| `s` | Save the selected request (unsaved changes are marked `●`) |
+| `p` / `n` | Switch or create a project / an environment (type to filter, `Ctrl+N` to create). While searching a response, `n` is "next match" |
 | `Tab` | Move focus between the request list and the main pane |
 | `r` | Switch the main pane between the request and the response (never runs) |
 | `i` | Edit the URL in place, query string included (cursor at the end; `Enter` done) |
@@ -152,7 +154,7 @@ changes, so comments stay. Captured values last for the session.
 
 ## Importing from Postman or OpenAPI
 
-Press `Ctrl+P`, then `Ctrl+N` (new project), and `Tab` to **Import from**. Give it
+Press `p`, then `Ctrl+N` (new project), and `Tab` to **Import from**. Give it
 one of these, or a folder of them (leave the name empty to use the collection's):
 - a **Postman collection** (Export → Collection v2.1), with any environment
   exports next to it;

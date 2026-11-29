@@ -1566,6 +1566,18 @@ line or the `[a, b]` flow list in place, with a rewrite as the fallback. Afterwa
 Files with errors are refused (use `E`). The copy is not added to `order:`, so it
 lists after the ordered requests.
 
+**`f` runs.** `f` (Nav and Zoom contexts) is the run key; the footers show
+`f fetch`. Footers list `f fetch` first, then the pane's keys, `i url` and
+`r req/res`, and `/ search` last. `Ctrl+R` / `Ctrl+Enter` stay global, unadvertised except in help, so a
+request can be run from inside a text field (the URL field, a row, the body
+editor), where `f` types an `f`. Messages say "f runs it".
+
+**Single-key `s`, `p`, `n`.** Nav bindings `s` (save), `p` (projects) and `n`
+(environments) join `f`. The status bar advertises them; the `Ctrl+` versions stay
+global for text fields and popups. `e` stays "edit", so environments use `n`. In
+the main pane `n` is bound to `SearchNext` (the Main context wins over Nav);
+`apply` turns it into the environment picker when there is no search.
+
 Still to do: saving request files without losing comments, and a reload key.
 
 1. `Draft`: TextAreas for URL and body, method picker, body kind cycling, `●`

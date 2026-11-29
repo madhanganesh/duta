@@ -206,7 +206,7 @@ fn body_text(state: &AppState) -> Result<String, String> {
     let record = state
         .runs
         .latest(name)
-        .ok_or_else(|| format!("{name} has no response yet (Ctrl+R runs it)"))?;
+        .ok_or_else(|| format!("{name} has no response yet (f runs it)"))?;
     let resp = record
         .outcome
         .as_ref()

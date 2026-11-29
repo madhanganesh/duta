@@ -56,7 +56,7 @@ pub fn render(state: &AppState, frame: &mut Frame, area: Rect) {
                 Line::styled("No project open.", dim().italic()),
                 Line::raw(""),
                 Line::from(vec![
-                    Span::raw("Ctrl+P").bold(),
+                    Span::raw("p").bold(),
                     Span::styled(" open one", dim()),
                 ]),
             ]

@@ -340,10 +340,7 @@ fn commit_row(state: &mut AppState, edit: &RowEdit) -> Result<(), String> {
 
 fn changed(state: &mut AppState) {
     if let Some(name) = state.selected_name().map(str::to_owned) {
-        state.set_status(
-            Level::Info,
-            format!("{name} changed · Ctrl+S saves, u reverts"),
-        );
+        state.set_status(Level::Info, format!("{name} changed · s saves, u reverts"));
     }
 }
 

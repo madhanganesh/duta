@@ -23,7 +23,7 @@ use crate::state::{AppState, FormField, Level, LineEdit, Modal, Pending, Request
 /// `a`: an empty form.
 pub(super) fn open_new(state: &mut AppState) {
     if state.project.is_none() {
-        state.set_status(Level::Warn, "Open a project first (Ctrl+P)");
+        state.set_status(Level::Warn, "Open a project first (p)");
         return;
     }
     let spec = new_spec(state);
@@ -313,10 +313,7 @@ fn submit(state: &mut AppState, form: &RequestForm) -> Result<Vec<Effect>, Strin
         }]);
     }
     if changed {
-        state.set_status(
-            Level::Info,
-            format!("{name} changed · Ctrl+S saves, u reverts"),
-        );
+        state.set_status(Level::Info, format!("{name} changed · s saves, u reverts"));
     }
     Ok(vec![])
 }

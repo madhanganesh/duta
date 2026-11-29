@@ -284,6 +284,10 @@ pub fn apply(state: &mut AppState, action: Action) -> Vec<Effect> {
         Action::OpenEditor => return edit::open_editor(state),
         Action::ToggleZoom => send::toggle_zoom(state),
         Action::StartSearch => search::start(state),
+        // `n` is "next match" while searching, otherwise environments.
+        Action::SearchNext if state.search.is_none() => {
+            modal::open_picker(state, crate::state::PickerKind::Env)
+        }
         Action::SearchNext => search::step(state, true),
         Action::SearchPrev => search::step(state, false),
         Action::ToggleTable => search::toggle_table(state),

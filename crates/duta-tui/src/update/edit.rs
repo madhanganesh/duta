@@ -56,7 +56,7 @@ pub(super) fn on_request_created(
                 Pending {
                     env,
                     request: Some(name.clone()),
-                    status: Some((Level::Ok, format!("Created {name} · Ctrl+R runs it"))),
+                    status: Some((Level::Ok, format!("Created {name} · f runs it"))),
                 },
             )
         }
@@ -148,10 +148,7 @@ pub(super) fn stop_url_edit(state: &mut AppState) {
         && let Some(name) = state.selected_name().map(str::to_owned)
         && state.is_modified(&name)
     {
-        state.set_status(
-            Level::Info,
-            format!("{name} changed · Ctrl+S saves, u reverts"),
-        );
+        state.set_status(Level::Info, format!("{name} changed · s saves, u reverts"));
     }
 }
 
@@ -302,7 +299,7 @@ pub(super) fn open_editor(state: &mut AppState) -> Vec<Effect> {
     if state.is_modified(&name) {
         state.set_status(
             Level::Warn,
-            format!("{name} has unsaved changes: Ctrl+S saves, u reverts, then e"),
+            format!("{name} has unsaved changes: s saves, u reverts, then E"),
         );
         return vec![];
     }

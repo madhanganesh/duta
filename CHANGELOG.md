@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Single-key save, projects and environments:** `s` saves, `p` opens projects,
+  `n` opens environments (`n` stays "next match" while searching a response). The
+  `Ctrl+S` / `Ctrl+P` / `Ctrl+E` versions still work, including inside text fields.
+- **`f` runs (fetches) the request**, from the request list, either view of the
+  main pane, or the full-screen response. `Ctrl+R` still runs, and is the key to
+  use inside a text field, where `f` types an `f`.
 - **Duplicate a request** with `c` in the request list: the request form opens
   with `<name>_copy` and the same method and URL; the copy gets the headers, body,
   captures and settings too, including unsaved changes.

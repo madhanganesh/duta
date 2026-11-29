@@ -19,7 +19,7 @@ use crate::state::{AppState, Level, Modal, Pending, VarEdit, VarField, VarsModal
 /// listed first, marked missing, and the first one is selected.
 pub(super) fn open(state: &mut AppState) {
     if state.project.is_none() {
-        state.set_status(Level::Warn, "Open a project first (Ctrl+P)");
+        state.set_status(Level::Warn, "Open a project first (p)");
         return;
     }
     let rows = rows(state);
@@ -165,7 +165,7 @@ fn save_effect(
     secret: bool,
 ) -> Result<Effect, String> {
     let (Some(project), Some(env)) = (&state.project, &state.env) else {
-        return Err("this project has no environment; create one with Ctrl+E".into());
+        return Err("this project has no environment; create one with n".into());
     };
     let effect = Effect::SetVariable {
         dir: project.dir.clone(),

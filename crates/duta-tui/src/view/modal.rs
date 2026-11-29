@@ -383,7 +383,7 @@ fn request_form(state: &AppState, f: &RequestForm, frame: &mut Frame, area: Rect
             state.project.as_ref().map_or("—", |p| p.display_name())
         ),
         Some(orig) if orig != target => format!("Renames requests/{orig}.yaml to {target}.yaml"),
-        Some(_) => "Method and URL changes are unsaved until Ctrl+S".into(),
+        Some(_) => "Method and URL changes are unsaved until s (save)".into(),
     };
     let lines = vec![
         Line::from(name),

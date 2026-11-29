@@ -159,13 +159,18 @@ fn focus_and_moving_in_the_request_view() {
 fn ctrl_r_runs_and_r_only_switches_views() {
     let mut s = todopad_state();
     assert_eq!(s.main_tab, MainTab::Request);
-    assert_eq!(hint(&s, "^R"), Some("run"));
-    assert_eq!(hint(&s, "r"), Some("response"));
+    assert_eq!(hint(&s, "f"), Some("fetch"));
+    assert_eq!(
+        hint(&s, "^R"),
+        None,
+        "Ctrl+R still works but isn't advertised"
+    );
+    assert_eq!(hint(&s, "r"), Some("req/res"));
 
     // r never runs: before any run it shows the empty response view.
     assert!(update(&mut s, ch('r')).is_empty());
     assert_eq!(s.main_tab, MainTab::Response);
-    assert_eq!(hint(&s, "r"), Some("request"));
+    assert_eq!(hint(&s, "r"), Some("req/res"));
     assert!(update(&mut s, ch('r')).is_empty());
     assert_eq!(s.main_tab, MainTab::Request);
 
@@ -187,24 +192,24 @@ fn hints_are_split_between_panes_and_the_status_bar() {
     let keys = |v: Vec<(String, &'static str)>| v.into_iter().map(|(k, _)| k).collect::<Vec<_>>();
     let mut s = todopad_state();
     // The status bar has only keys that work everywhere.
-    assert_eq!(keys(hints(&s)), ["Tab", "v", "^S", "^P", "^E", "?", "q"]);
+    assert_eq!(keys(hints(&s)), ["Tab", "v", "s", "p", "n", "?", "q"]);
     // Each pane lists its own.
     assert_eq!(
         keys(pane_hints(&s, Pane::Requests)),
-        ["/", "a", "e", "c", "d", "i", "r", "^R"]
+        ["f", "a", "e", "c", "d", "i", "r", "/"]
     );
     assert_eq!(
         keys(pane_hints(&s, Pane::Request)),
-        ["Enter", "a", "d", "t", "i", "r", "^R"]
+        ["f", "Enter", "a", "d", "t", "i", "r"]
     );
     // Response keys appear once there is a response; cancel while it runs.
     update(&mut s, ctrl('r'));
-    assert_eq!(keys(pane_hints(&s, Pane::Response)), ["i", "r", "^R", "x"]);
+    assert_eq!(keys(pane_hints(&s, Pane::Response)), ["f", "i", "r", "x"]);
     let run = s.runs.active["auth"].run;
     update(&mut s, http_ok(run, "auth", json_response(200, "{}")));
     assert_eq!(
         keys(pane_hints(&s, Pane::Response)),
-        ["/", "t", "y", "z", "H", "i", "r", "^R"]
+        ["f", "t", "y", "z", "H", "i", "r", "/"]
     );
     // Revert shows up with unsaved changes.
     modify(&mut s);
@@ -503,9 +508,10 @@ fn n_creates_a_project_only_in_an_empty_workspace() {
     update(&mut s, ch('n'));
     assert!(matches!(&s.modal, Some(Modal::ProjectForm(_))));
 
+    // With projects, n is the environment picker instead.
     let mut s = todopad_state();
     update(&mut s, ch('n'));
-    assert_eq!(s.modal, None);
+    assert!(matches!(&s.modal, Some(Modal::Picker(p)) if p.kind == PickerKind::Env));
 }
 
 #[test]
@@ -1036,7 +1042,7 @@ fn a_project_without_envs_cannot_save_variables() {
     send(&mut s, typed("1"));
     assert!(update(&mut s, key(KeyCode::Enter)).is_empty());
     let err = vars(&s).edit.as_ref().unwrap().error.clone().unwrap();
-    assert!(err.contains("Ctrl+E"), "{err}");
+    assert!(err.contains("create one with n"), "{err}");
 }
 
 #[test]
@@ -1159,7 +1165,7 @@ fn a_created_request_is_selected_in_the_request_view() {
     );
     assert_eq!(s.selected_name(), Some("get_user"));
     assert_eq!(s.main_tab, MainTab::Request);
-    assert_eq!(s.status.text, "Created get_user · Ctrl+R runs it");
+    assert_eq!(s.status.text, "Created get_user · f runs it");
 }
 
 #[test]
@@ -1401,7 +1407,7 @@ fn switching_projects_with_unsaved_changes_is_refused() {
     assert!(
         s.status
             .text
-            .contains("save (Ctrl+S) or revert (u) before switching")
+            .contains("save (s) or revert (u) before switching")
     );
 }
 
@@ -2542,4 +2548,97 @@ fn duplicate_names_count_up_and_broken_files_are_refused() {
     update(&mut s, ch('c'));
     assert!(s.modal.is_none());
     assert_eq!(s.status.level, Level::Warn);
+}
+
+// ── f runs ───────────────────────────────────────────────────────────────────
+
+#[test]
+fn f_runs_from_the_list_the_request_view_and_full_screen() {
+    let mut s = todopad_state();
+    let effects = update(&mut s, ch('f'));
+    assert_eq!(
+        sent(&effects).1.url.as_str(),
+        "https://httpbin.org/anything/login"
+    );
+    assert_eq!(s.main_tab, MainTab::Response);
+    assert_eq!(s.focus, Focus::Main);
+
+    let mut s = request_tab(); // focus on the request view (create_todo needs a token)
+    s.runtime_vars_mut().insert("token".into(), "t".into());
+    assert!(matches!(
+        update(&mut s, ch('f')).as_slice(),
+        [Effect::SendHttp { .. }]
+    ));
+
+    let mut s = answered("{}");
+    update(&mut s, ch('z'));
+    assert!(s.zoom);
+    assert!(matches!(
+        update(&mut s, ch('f')).as_slice(),
+        [Effect::SendHttp { .. }]
+    ));
+}
+
+#[test]
+fn in_text_fields_f_types_and_ctrl_r_runs() {
+    let mut s = todopad_state();
+    update(&mut s, ch('i'));
+    assert!(update(&mut s, ch('f')).is_empty());
+    assert!(s.url_edit.as_ref().unwrap().text.ends_with("loginf"));
+    let effects = update(&mut s, ctrl('r'));
+    assert!(sent(&effects).1.url.as_str().ends_with("loginf"));
+}
+
+// ── Single-key s and p ───────────────────────────────────────────────────────
+
+#[test]
+fn s_saves_and_p_opens_projects_but_both_type_in_fields() {
+    let mut s = todopad_state();
+    modify(&mut s);
+    assert!(matches!(
+        update(&mut s, ch('s')).as_slice(),
+        [Effect::SaveRequest { .. }]
+    ));
+    update(&mut s, ch('p'));
+    assert!(matches!(&s.modal, Some(Modal::Picker(p)) if p.kind == PickerKind::Project));
+    update(&mut s, key(KeyCode::Esc));
+
+    // In the URL field they type; Ctrl+S still saves.
+    update(&mut s, ch('i'));
+    send(&mut s, [ch('s'), ch('p')]);
+    assert!(s.url_edit.as_ref().unwrap().text.ends_with("sp"));
+    assert!(matches!(
+        update(&mut s, ctrl('s')).as_slice(),
+        [Effect::SaveRequest { .. }]
+    ));
+}
+
+#[test]
+fn the_status_bar_advertises_s_p_and_n() {
+    let s = todopad_state();
+    let keys: Vec<String> = duta_tui::keymap::hints(&s)
+        .into_iter()
+        .map(|(k, _)| k)
+        .collect();
+    assert_eq!(keys, ["Tab", "v", "s", "p", "n", "?", "q"]);
+}
+
+#[test]
+fn n_opens_environments_except_while_searching() {
+    // In the list and the request view.
+    let mut s = todopad_state();
+    update(&mut s, ch('n'));
+    assert!(matches!(&s.modal, Some(Modal::Picker(p)) if p.kind == PickerKind::Env));
+
+    // In the response view: environments without a search, next match with one.
+    let mut s = answered(r#"[{"a":"x"},{"a":"x"}]"#);
+    s.focus = Focus::Main;
+    update(&mut s, ch('n'));
+    assert!(matches!(&s.modal, Some(Modal::Picker(p)) if p.kind == PickerKind::Env));
+    update(&mut s, key(KeyCode::Esc));
+    send(&mut s, [ch('/'), ch('x'), key(KeyCode::Enter)]);
+    let before = searching(&s).position;
+    update(&mut s, ch('n'));
+    assert!(s.modal.is_none());
+    assert_ne!(searching(&s).position, before, "moved to the next match");
 }

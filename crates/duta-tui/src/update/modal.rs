@@ -24,7 +24,7 @@ pub(super) fn open_picker(state: &mut AppState, kind: PickerKind) {
         ),
         PickerKind::Env => {
             let Some(project) = &state.project else {
-                state.set_status(Level::Warn, "Open a project first (Ctrl+P)");
+                state.set_status(Level::Warn, "Open a project first (p)");
                 return;
             };
             Picker::new(
@@ -44,7 +44,7 @@ pub(super) fn open_new_project(state: &mut AppState) {
 pub(super) fn open_input(state: &mut AppState, purpose: InputPurpose, value: String) {
     if purpose == InputPurpose::NewEnv && state.project.is_none() {
         state.modal = None;
-        state.set_status(Level::Warn, "Open a project first (Ctrl+P)");
+        state.set_status(Level::Warn, "Open a project first (p)");
         return;
     }
     state.modal = Some(Modal::Input(Input {
@@ -151,7 +151,7 @@ fn picker_confirm(state: &mut AppState, picker: Picker) -> Vec<Effect> {
                 state.set_status(
                     Level::Warn,
                     format!(
-                        "Unsaved changes in {}: save (Ctrl+S) or revert (u) before switching",
+                        "Unsaved changes in {}: save (s) or revert (u) before switching",
                         modified.join(", ")
                     ),
                 );

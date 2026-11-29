@@ -86,7 +86,7 @@ fn parts<'a>(state: &'a AppState, name: &str) -> Parts<'a> {
             head.push(Line::raw(""));
             head.push(Line::from(vec![
                 Span::styled("Press ", dim()),
-                Span::raw("Ctrl+R").bold(),
+                Span::raw("f").bold(),
                 Span::styled(format!(" to run {name}."), dim()),
             ]));
         }
