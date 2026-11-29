@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Header suggestions** in the request view: typing a header name lists matching
+  common headers (`co` → `Connection`, `Content-Type`, `Cookie`…), and the value
+  field lists well-known values (`Content-Type`, `Accept`, `Authorization`,
+  `Cache-Control`…). `↓`/`↑` choose, `Tab` or `Enter` take.
+- **`Enter` in the URL field (`i`) fetches** with the edited URL; `Esc` finishes
+  without fetching. While the URL is edited, only the URL bar shows as focused.
+- **Status bars in fields and popups list only their own keys** (no more `^S`,
+  `^P`, `^E` there); the `Ctrl+` keys are in help.
 - **Single-key save, projects and environments:** `s` saves, `p` opens projects,
   `n` opens environments (`n` stays "next match" while searching a response). The
   `Ctrl+S` / `Ctrl+P` / `Ctrl+E` versions still work, including inside text fields.

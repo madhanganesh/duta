@@ -1578,6 +1578,30 @@ global for text fields and popups. `e` stays "edit", so environments use `n`. In
 the main pane `n` is bound to `SearchNext` (the Main context wins over Nav);
 `apply` turns it into the environment picker when there is no search.
 
+**URL field: Enter fetches.** In `Ctx::UrlEdit`, `Enter` is `Send` (apply the
+edit, run, focus the response) and `Esc` is `StopEdit`. While `url_edit` is open,
+the sidebar and the main pane draw as unfocused, so only the URL bar has the
+focus border. In popups and fields, `keymap::hints` lists only the context's own
+keys, not the global `Ctrl+` ones.
+
+**Header suggestions.** `suggest::for_row` lists suggestions for a header row
+being edited, up to six, prefix matches before substring matches, leaving out an
+exact match:
+- **Names:** about 40 common request headers, minus those the request already
+  has, shown once at least one character is typed.
+- **Values:** known values for `Content-Type`, `Accept`, `Authorization`,
+  `Cache-Control`, `Accept-Encoding`, `Accept-Language`, `Connection`, `Prefer`
+  and `X-Requested-With`, all of them while the value is empty.
+
+In `RowEdit`, `pick` is the highlighted suggestion:
+- `↓`/`↑` move it, and do nothing when there are no suggestions;
+- `Tab` takes it (on a name, the first one when none is highlighted) and moves to
+  the value;
+- `Enter` takes a highlighted one;
+- typing clears the highlight.
+
+The list is drawn under the row in the request view.
+
 Still to do: saving request files without losing comments, and a reload key.
 
 1. `Draft`: TextAreas for URL and body, method picker, body kind cycling, `●`

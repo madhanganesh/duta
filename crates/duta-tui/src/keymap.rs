@@ -693,6 +693,20 @@ pub static BINDINGS: &[Binding] = &[
     ),
     bind(
         RowEdit,
+        &[key(KeyCode::Down)],
+        A::Down,
+        "Next suggestion (header names and values)",
+        None,
+    ),
+    bind(
+        RowEdit,
+        &[key(KeyCode::Up)],
+        A::Up,
+        "Previous suggestion",
+        None,
+    ),
+    bind(
+        RowEdit,
         &[key(KeyCode::Enter)],
         A::Confirm,
         "Apply (on a new name: go to the value)",
@@ -721,9 +735,16 @@ pub static BINDINGS: &[Binding] = &[
     ),
     bind(
         UrlEdit,
-        &[key(KeyCode::Enter), key(KeyCode::Esc)],
+        &[key(KeyCode::Enter)],
+        A::Send,
+        "Fetch with the edited URL",
+        Some("fetch"),
+    ),
+    bind(
+        UrlEdit,
+        &[key(KeyCode::Esc)],
         A::StopEdit,
-        "Done (the change is kept)",
+        "Done without fetching (the change is kept)",
         Some("done"),
     ),
     bind(
@@ -1042,9 +1063,10 @@ pub fn hints(state: &AppState) -> Vec<(String, &'static str)> {
         out.extend(item(Nav, A::Quit, "quit"));
         return out;
     }
-    let mut ctxs: Vec<Ctx> = ctxs.into_iter().filter(|c| *c != Global).collect();
-    ctxs.push(Global);
+    // A popup or a field: only its own keys. The single-key shortcuts don't apply
+    // while typing, and their Ctrl+ versions are left to the help screen.
     ctxs.iter()
+        .filter(|c| **c != Global)
         .flat_map(|ctx| BINDINGS.iter().filter(move |b| b.ctx == *ctx))
         .filter_map(|b| b.hint.map(|h| (b.keys[0].short_label(), h)))
         .collect()

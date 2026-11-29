@@ -17,6 +17,7 @@ pub mod keymap;
 pub mod logging;
 pub mod startup;
 pub mod state;
+pub mod suggest;
 pub mod terminal;
 pub mod update;
 pub mod view;

@@ -3,6 +3,7 @@
 
 mod edit;
 pub(crate) use edit::full_url;
+pub use request_tab::suggestions;
 mod filter;
 mod form;
 mod modal;

@@ -379,6 +379,8 @@ pub struct RowEdit {
     pub value: LineEdit,
     pub field: VarField,
     pub error: Option<String>,
+    /// The highlighted suggestion (header names and values), if any.
+    pub pick: Option<usize>,
 }
 
 impl RowEdit {

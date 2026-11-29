@@ -25,7 +25,9 @@ pub fn width(state: &AppState) -> u16 {
 }
 
 pub fn render(state: &AppState, frame: &mut Frame, area: Rect) {
-    let focused = state.focus == Focus::Sidebar && state.modal.is_none();
+    // While the URL field has the keyboard, it is the only focused pane.
+    let focused =
+        state.focus == Focus::Sidebar && state.modal.is_none() && state.url_edit.is_none();
     let title = match state.list_filter.as_ref().filter(|f| !f.query.is_empty()) {
         Some(f) => format!(" APIs · /{} ", f.query),
         None => " APIs ".to_string(),

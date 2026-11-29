@@ -2642,3 +2642,130 @@ fn n_opens_environments_except_while_searching() {
     assert!(s.modal.is_none());
     assert_ne!(searching(&s).position, before, "moved to the next match");
 }
+
+// ── Enter in the URL field fetches ───────────────────────────────────────────
+
+#[test]
+fn enter_in_the_url_field_fetches_and_esc_just_finishes() {
+    let mut s = todopad_state();
+    send(&mut s, [ch('i')]);
+    send(&mut s, typed("/2"));
+    let effects = update(&mut s, key(KeyCode::Enter));
+    assert_eq!(
+        sent(&effects).1.url.as_str(),
+        "https://httpbin.org/anything/login/2"
+    );
+    assert!(s.url_edit.is_none());
+    assert_eq!(s.main_tab, MainTab::Response);
+    assert_eq!(s.focus, Focus::Main);
+
+    let mut s = todopad_state();
+    send(&mut s, [ch('i'), ch('x')]);
+    assert!(
+        update(&mut s, key(KeyCode::Esc)).is_empty(),
+        "Esc doesn't fetch"
+    );
+    assert!(s.url_edit.is_none());
+    assert!(s.is_modified("auth"));
+}
+
+#[test]
+fn field_status_bars_show_only_the_fields_keys() {
+    let keys = |s: &AppState| -> Vec<String> {
+        duta_tui::keymap::hints(s)
+            .into_iter()
+            .map(|(k, _)| k)
+            .collect()
+    };
+    let mut s = todopad_state();
+    update(&mut s, ch('i'));
+    assert_eq!(keys(&s), ["Enter", "Esc"]);
+    update(&mut s, key(KeyCode::Esc));
+    update(&mut s, ch('a'));
+    assert!(
+        keys(&s).iter().all(|k| !k.starts_with('^')),
+        "{:?}",
+        keys(&s)
+    );
+}
+
+// ── Header suggestions in the request view ───────────────────────────────────
+
+fn suggestions(s: &AppState) -> Vec<&'static str> {
+    duta_tui::update::suggestions(s)
+}
+
+#[test]
+fn typing_a_header_name_suggests_known_headers() {
+    let mut s = request_tab(); // create_todo: Authorization and Content-Type already set
+    go(&mut s, 3); // + add header
+    update(&mut s, key(KeyCode::Enter));
+    assert!(suggestions(&s).is_empty(), "nothing before typing");
+    send(&mut s, typed("co"));
+    let got = suggestions(&s);
+    assert_eq!(got[0], "Connection");
+    assert!(
+        !got.contains(&"Content-Type"),
+        "already in the request: {got:?}"
+    );
+
+    // ↓ highlights, Tab takes it and moves to the value.
+    send(&mut s, [key(KeyCode::Down), key(KeyCode::Down)]);
+    assert_eq!(s.row_edit.as_ref().unwrap().pick, Some(1));
+    update(&mut s, key(KeyCode::Tab));
+    let edit = s.row_edit.clone().unwrap();
+    assert_eq!(edit.key.text, got[1]);
+    assert_eq!(edit.field, duta_tui::state::VarField::Value);
+}
+
+#[test]
+fn tab_takes_the_first_name_and_values_are_suggested_too() {
+    let mut s = todopad_state(); // auth has only Content-Type
+    s.main_tab = MainTab::Request;
+    s.focus = Focus::Main;
+    go(&mut s, 2); // + add header
+    update(&mut s, key(KeyCode::Enter));
+    send(&mut s, typed("acc"));
+    update(&mut s, key(KeyCode::Tab));
+    assert_eq!(s.row_edit.as_ref().unwrap().key.text, "Accept");
+    // Values for Accept, all of them while empty.
+    assert_eq!(suggestions(&s)[0], "application/json");
+    send(
+        &mut s,
+        [key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)],
+    );
+    assert_eq!(
+        s.row_edit.as_ref().unwrap().value.text,
+        "*/*",
+        "Enter takes the highlighted one"
+    );
+    update(&mut s, key(KeyCode::Enter)); // and Enter again applies the row
+    assert!(s.row_edit.is_none());
+    assert_eq!(spec(&s).headers["Accept"].as_str(), "*/*");
+}
+
+#[test]
+fn arrows_without_suggestions_keep_the_edit() {
+    let mut s = request_tab();
+    go(&mut s, 3);
+    update(&mut s, key(KeyCode::Enter));
+    send(&mut s, typed("X-Team"));
+    assert!(suggestions(&s).is_empty());
+    send(&mut s, [key(KeyCode::Down), key(KeyCode::Up)]);
+    assert_eq!(s.row_edit.as_ref().unwrap().key.text, "X-Team");
+    // Tab on the name still moves to the value as before.
+    update(&mut s, key(KeyCode::Tab));
+    assert_eq!(
+        s.row_edit.as_ref().unwrap().field,
+        duta_tui::state::VarField::Value
+    );
+}
+
+#[test]
+fn query_parameters_get_no_suggestions() {
+    let mut s = request_tab();
+    go(&mut s, 0); // + add query parameter
+    update(&mut s, key(KeyCode::Enter));
+    send(&mut s, typed("co"));
+    assert!(suggestions(&s).is_empty());
+}

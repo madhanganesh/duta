@@ -36,8 +36,7 @@ duta --dir examples        # the sample "todopad" project
 2. Press `j` to select `get_todos`, and `f` again: it sends the captured token
    and shows the JSON response.
 3. Press `/` to search the response, `t` for a table view, `y` to copy it.
-4. Press `i` to edit the URL (`_limit=5` → `2`), then `Ctrl+R` to run it straight
-   from the field (or `Enter`, then `f`).
+4. Press `i` to edit the URL (`_limit=5` → `2`), then `Enter` to fetch it again.
 
 Without `--dir`, duta uses `./.duta` if it exists, otherwise `~/.config/duta`.
 `--project <name>` and `--env <name>` open a project and environment directly.
@@ -57,7 +56,7 @@ the keys that work everywhere. `?` shows all of them.
 | `p` / `n` | Switch or create a project / an environment (type to filter, `Ctrl+N` to create). While searching a response, `n` is "next match" |
 | `Tab` | Move focus between the request list and the main pane |
 | `r` | Switch the main pane between the request and the response (never runs) |
-| `i` | Edit the URL in place, query string included (cursor at the end; `Enter` done) |
+| `i` | Edit the URL in place, query string included (cursor at the end): `Enter` fetches, `Esc` just finishes |
 | `u` | Revert the selected request's unsaved changes |
 | `v` | Variables of the current environment |
 | `?` / `q` | Help / quit (asks first if anything is unsaved) |
@@ -82,6 +81,7 @@ the keys that work everywhere. `?` shows all of them.
 | `j` `k` | Move between rows: query, headers, body, captures, settings |
 | `Enter` | Edit the row in place (`Tab` switches name/value); on the body, open an editor |
 | `a` / `d` | Add a row to the section / delete the row |
+| `↓` `↑` then `Tab` | While typing a header: pick a suggested header name (`co` → `Content-Type`, `Cookie`…) or a known value (`application/json`, `Bearer {{token}}`…) |
 | `t` | Body type: none → json → text → form |
 
 **Response view** (main pane)

@@ -112,6 +112,7 @@ pub(super) fn edit_row(state: &mut AppState) {
                 value: LineEdit::new(&v),
                 field: VarField::Value,
                 error: None,
+                pick: None,
             });
         }
         ReqRow::Add(section) => add_row(state, Some(section)),
@@ -124,6 +125,7 @@ pub(super) fn edit_row(state: &mut AppState) {
                 value: LineEdit::new(&setting_value(&spec, s)),
                 field: VarField::Value,
                 error: None,
+                pick: None,
             });
         }
     }
@@ -165,17 +167,80 @@ pub(super) fn add_row(state: &mut AppState, section: Option<Section>) {
         value: LineEdit::default(),
         field: VarField::Name,
         error: None,
+        pick: None,
     });
     reveal(state);
 }
 
 /// Keys while a row is being edited. Returns false for keys it doesn't handle.
+/// Headers the request already has, other than the one being edited.
+fn other_headers(state: &AppState, edit: &RowEdit) -> Vec<String> {
+    let editing = match edit.row {
+        ReqRow::Item(Section::Headers, i) => Some(i),
+        _ => None,
+    };
+    state
+        .selected_spec()
+        .map(|s| {
+            s.headers
+                .keys()
+                .enumerate()
+                .filter(|(i, _)| Some(*i) != editing)
+                .map(|(_, k)| k.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The suggestions for the row being edited (header names and values).
+pub fn suggestions(state: &AppState) -> Vec<&'static str> {
+    match &state.row_edit {
+        Some(edit) => crate::suggest::for_row(edit, &other_headers(state, edit)),
+        None => vec![],
+    }
+}
+
 pub(super) fn row_action(state: &mut AppState, action: Action) -> bool {
+    let options = suggestions(state);
     let Some(mut edit) = state.row_edit.take() else {
         return false;
     };
+    // Suggestions: ↓/↑ highlight one; Tab or Enter takes it (Tab takes the
+    // first one when none is highlighted) and moves on to the value.
+    if !options.is_empty() {
+        let take = match action {
+            Action::Down => {
+                edit.pick = Some(edit.pick.map_or(0, |p| (p + 1).min(options.len() - 1)));
+                None
+            }
+            Action::Up => {
+                edit.pick = edit.pick.and_then(|p| p.checked_sub(1));
+                None
+            }
+            // Without a highlight, Tab picks the first name; on a value it keeps
+            // meaning "back to the name".
+            Action::FocusNext if edit.field == VarField::Name => Some(edit.pick.unwrap_or(0)),
+            Action::FocusNext => edit.pick,
+            Action::Confirm => edit.pick,
+            _ => None,
+        };
+        if matches!(action, Action::Down | Action::Up) {
+            state.row_edit = Some(edit);
+            return true;
+        }
+        if let Some(i) = take {
+            *edit.active() = LineEdit::new(options[i.min(options.len() - 1)]);
+            edit.pick = None;
+            edit.field = VarField::Value;
+            state.row_edit = Some(edit);
+            return true;
+        }
+    }
+    edit.pick = None;
     match action {
         Action::Cancel => return true,
+        // No suggestions: ↓/↑ do nothing (and don't end the edit).
+        Action::Down | Action::Up => {}
         Action::FocusNext | Action::FocusPrev if edit.has_key() => {
             edit.field = match edit.field {
                 VarField::Name => VarField::Value,
@@ -213,6 +278,7 @@ pub(super) fn row_key(state: &mut AppState, key: &KeyEvent) -> bool {
     let handled = line_key(edit.active(), key);
     if handled {
         edit.error = None;
+        edit.pick = None; // the list changes as you type
     }
     handled
 }

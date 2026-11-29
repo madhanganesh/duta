@@ -18,7 +18,7 @@ pub fn render_bar(state: &AppState, frame: &mut Frame, area: Rect) {
     let editing = state.url_edit.is_some() && state.modal.is_none();
     let mut block = panel(editing);
     if editing {
-        block = block.title(" editing URL · Enter done · Ctrl+R run ".bold());
+        block = block.title(" editing URL · Enter fetch · Esc done ".bold());
     } else if state.selected_name().is_some_and(|n| state.is_modified(n)) {
         block = block.title(Line::styled(" ● unsaved · s save ", theme::warn()));
     }
@@ -76,7 +76,8 @@ pub(super) fn edit_spans(edit: &LineEdit, width: usize) -> Vec<Span<'static>> {
 }
 
 pub fn render_main(state: &AppState, frame: &mut Frame, area: Rect) {
-    let focused = state.focus == Focus::Main && state.modal.is_none();
+    // While the URL field has the keyboard, it is the only focused pane.
+    let focused = state.focus == Focus::Main && state.modal.is_none() && state.url_edit.is_none();
     let title = match (state.selected_slot(), state.main_tab) {
         (Some(RequestSlot::Invalid { .. }), _) => " ⚠ Invalid request ",
         (None, _) => " Request ",
@@ -170,7 +171,8 @@ fn main_lines(state: &AppState) -> Vec<Line<'static>> {
 /// The Request tab: sections of selectable rows. Returns the lines and, for each
 /// row of [`request_rows`], the index of its first line.
 fn request_view(state: &AppState, spec: &RequestSpec) -> (Vec<Line<'static>>, Vec<usize>) {
-    let focused = state.focus == Focus::Main && state.modal.is_none();
+    // While the URL field has the keyboard, it is the only focused pane.
+    let focused = state.focus == Focus::Main && state.modal.is_none() && state.url_edit.is_none();
     let rows = request_rows(spec);
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut starts = Vec::with_capacity(rows.len());
@@ -206,7 +208,11 @@ fn request_view(state: &AppState, spec: &RequestSpec) -> (Vec<Line<'static>>, Ve
         starts.push(lines.len());
 
         let mut row_lines = match (row, editing) {
-            (_, Some(edit)) => vec![edit_line(edit, *row)],
+            (_, Some(edit)) => {
+                let mut lines = vec![edit_line(edit, *row)];
+                lines.extend(suggestion_lines(edit, &crate::update::suggestions(state)));
+                lines
+            }
             (ReqRow::Item(section, n), None) => vec![item_line(spec, *section, *n)],
             (ReqRow::Add(section), None) => {
                 vec![Line::styled(format!("  + add {}", section.noun()), dim())]
@@ -294,6 +300,35 @@ fn setting_line(spec: &RequestSpec, s: Setting) -> Line<'static> {
         None => spans.push(Span::styled("none", dim())),
     }
     Line::from(spans)
+}
+
+/// The suggestion list under a header being typed: the highlighted one reversed.
+fn suggestion_lines(edit: &RowEdit, options: &[&str]) -> Vec<Line<'static>> {
+    if options.is_empty() {
+        return vec![];
+    }
+    let mut lines: Vec<Line> = options
+        .iter()
+        .enumerate()
+        .map(|(i, o)| {
+            if edit.pick == Some(i) {
+                Line::from(vec![
+                    Span::raw("    "),
+                    Span::raw(format!(" {o} ")).reversed(),
+                ])
+            } else {
+                Line::from(vec![
+                    Span::raw("    "),
+                    Span::styled(format!(" {o} "), dim()),
+                ])
+            }
+        })
+        .collect();
+    lines.push(Line::styled(
+        "    ↓↑ choose · Tab or Enter take",
+        dim().italic(),
+    ));
+    lines
 }
 
 /// A row being edited: its name and value fields, the active one with a cursor.

@@ -415,3 +415,47 @@ fn duplicate_form() {
     update(&mut state, ch('c'));
     insta::assert_snapshot!(render(&state, 100, 24));
 }
+
+#[test]
+fn only_the_url_bar_is_focused_while_editing_it() {
+    use ratatui::style::Color;
+    let mut state = todopad_state();
+    update(&mut state, ch('i'));
+    let buf = render(&state, 100, 24).buffer().clone();
+    let row = |y: u16| -> String {
+        (0..buf.area.width)
+            .map(|x| buf[(x, y)].symbol().to_string())
+            .collect()
+    };
+    let y = (0..buf.area.height)
+        .find(|&y| row(y).contains("APIs"))
+        .unwrap();
+    assert!(
+        row(y).starts_with("┌ APIs"),
+        "the list is not focused: {}",
+        row(y)
+    );
+    assert!(
+        row(y).contains("┏ editing URL"),
+        "the URL bar is: {}",
+        row(y)
+    );
+    assert_eq!(buf[(2, y)].bg, Color::Reset);
+}
+
+#[test]
+fn header_name_suggestions() {
+    let mut state = todopad_state();
+    state.main_tab = MainTab::Request;
+    state.focus = Focus::Main;
+    state.size = (100, 30);
+    for _ in 0..2 {
+        update(&mut state, ch('j'));
+    }
+    update(&mut state, key(KeyCode::Enter));
+    for c in "co".chars() {
+        update(&mut state, ch(c));
+    }
+    update(&mut state, key(KeyCode::Down));
+    insta::assert_snapshot!(render(&state, 100, 30));
+}
